@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# PreToolUse hook for Claude Code and Codex: stops agent spawns at 95% of the 5-hour limit
+# and edits at 98%. Usage: usage-guard claude|codex  (hook JSON on stdin). Exit 2 blocks.
+# Claude reads ~/.claude/state/usage.json (written by statusline.sh); Codex reads the newest rollout.
+set -u
+h=${1:?claude|codex}
+tool=$(jq -r '.tool_name // empty' 2>/dev/null)
+now=$(date +%s)
+
+case $h in
+  claude)
+    f=$HOME/.claude/state/usage.json
+    [ -f "$f" ] || exit 0
+    read -r five reset week < <(jq -r '[.five, .five_reset, .week] | @tsv' "$f")
+    ;;
+  codex)
+    f=$(ls -t "$HOME"/.codex/sessions/*/*/*/*.jsonl 2>/dev/null | head -1)
+    [ -n "$f" ] || exit 0
+    read -r five reset week < <(tail -n 400 "$f" | grep -a '"rate_limits"' | tail -1 |
+      jq -r '.payload.rate_limits | [.primary.used_percent, .primary.resets_at, .secondary.used_percent] | @tsv')
+    ;;
+esac
+# A stale reading (nothing refreshed it for 10 minutes) is not a reason to block.
+[ $((now - $(stat -c %Y "$f"))) -lt 600 ] || exit 0
+five=${five%.*}; week=${week%.*}
+[ -n "$five" ] || exit 0
+
+case $tool in
+  Agent|Task|spawn_agent) spawn=1 ;;
+  Edit|Write|MultiEdit|apply_patch) spawn=0 ;;
+  *) exit 0 ;;
+esac
+
+at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null)
+if [ "${week:-0}" -ge 95 ]; then
+  echo "route: 7-day usage ${week}%. Hard stop, no auto-resume. Commit WIP to the task branch (local, no push), write the handoff with session-handoff, stop." >&2
+  exit 2
+fi
+if [ "$five" -ge 98 ] || { [ "$five" -ge 95 ] && [ "$spawn" = 1 ]; }; then
+  echo "route: 5-hour usage ${five}%. Spawn nothing new. Commit WIP to the task branch (local, no push) and stop. Orchestrator: write the handoff with session-handoff, schedule the resume for ${at:-the reset}." >&2
+  exit 2
+fi
+exit 0

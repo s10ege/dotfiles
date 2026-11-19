@@ -53,3 +53,4 @@ done
 unset f
 
 [[ -r $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"
+[[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"

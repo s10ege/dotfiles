@@ -51,6 +51,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/usage-guard claude",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
@@ -81,5 +91,6 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
+  "fileCheckpointingEnabled": true,
   "agentPushNotifEnabled": true
 }

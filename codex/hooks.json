@@ -30,6 +30,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "spawn_agent|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/usage-guard codex",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
