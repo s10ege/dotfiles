@@ -7,7 +7,7 @@ config.color_scheme = "Tokyo Night"
 config.font = wezterm.font("JetBrainsMono Nerd Font")
 config.font_size = is_mac and 13 or 9
 config.window_padding = { left = 14, right = 14, top = 14, bottom = 14 }
-config.window_decorations = "RESIZE"
+config.window_decorations = is_mac and "TITLE | RESIZE" or "RESIZE"
 config.hide_tab_bar_if_only_one_tab = true
 config.scrollback_lines = 10000
 config.audible_bell = "Disabled"
