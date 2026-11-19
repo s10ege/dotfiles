@@ -21,7 +21,7 @@ case $h in
     ;;
 esac
 # A stale reading (nothing refreshed it for 10 minutes) is not a reason to block.
-[ $((now - $(stat -c %Y "$f"))) -lt 600 ] || exit 0
+[ $((now - $(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"))) -lt 600 ] || exit 0
 five=${five%.*}; week=${week%.*}
 [ -n "$five" ] || exit 0
 
@@ -31,7 +31,7 @@ case $tool in
   *) exit 0 ;;
 esac
 
-at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null)
+at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null || date -r "$reset" '+%H:%M' 2>/dev/null)
 if [ "${week:-0}" -ge 95 ]; then
   echo "route: 7-day usage ${week}%. Hard stop, no auto-resume. Commit WIP to the task branch (local, no push), write the handoff with session-handoff, stop." >&2
   exit 2
