@@ -2,7 +2,8 @@
 # PreToolUse hook for Claude Code and Codex: refuses text that ADDS an em dash (U+2014).
 # Counts new minus old, so editing near an existing dash passes. Exit 2 blocks.
 # Covers Edit, MultiEdit, Write, Codex apply_patch, and Bash commands that write a commit
-# message or a gh pr/issue body. Not covered: -F/--body-file contents, file edits made by shell.
+# message or a gh pr/issue body, including files given by -F/--file/--body-file.
+# Not covered: stdin bodies, file edits made by shell.
 set -u
 in=$(cat)
 d=$(printf '\xe2\x80\x94')
@@ -20,7 +21,16 @@ case $tool in
   apply_patch) p=$(jq -r '.tool_input.command // ""' <<<"$in")
              new=$(grep -E '^\+' <<<"$p" | count); old=$(grep -E '^-' <<<"$p" | count) ;;
   Bash)      c=$(jq -r '.tool_input.command // ""' <<<"$in")
-             if grep -Eq '\bgit\b.*\bcommit\b|\bgh +(pr|issue)\b' <<<"$c"; then new=$(count <<<"$c"); fi ;;
+             if grep -Eq '\bgit\b.*\bcommit\b|\bgh +(pr|issue)\b' <<<"$c"; then
+               new=$(count <<<"$c")
+               cwd=$(jq -r '.cwd // empty' <<<"$in"); [ -z "$cwd" ] || cd "$cwd" || exit 2
+               # Files read as message or body: -F f, --file f, --body-file f (or =f); stdin (-) is skipped.
+               while IFS= read -r f; do
+                 f=${f#[\"\']}; f=${f%[\"\']}
+                 [ "$f" != - ] && [ -f "$f" ] && new=$((new + $(count <"$f")))
+               done < <(grep -oE -- "(^|[[:space:]])(-F|--file|--body-file)(=|[[:space:]]+)(\"[^\"]+\"|'[^']+'|[^[:space:]]+)" <<<"$c" |
+                        sed -E 's/^[[:space:]]*(-F|--file|--body-file)(=|[[:space:]]+)//')
+             fi ;;
 esac
 if [ "$new" -gt "$old" ]; then
   echo "Blocked: the new text adds an em dash (U+2014). Use a plain '-' instead." >&2

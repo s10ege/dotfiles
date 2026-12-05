@@ -50,6 +50,15 @@ with tempfile.TemporaryDirectory() as tmp:
         (tool('Bash', command=f'gh issue comment 3 --body "a {D} b"'), True),
         (tool('Bash', command=f'echo "{D}" | wc -c'), False),
     ]
+    (base / 'body.md').write_text(f'text {D} dash\n')
+    (base / 'okbody.md').write_text('text\n')
+    for cmd, blocked in [
+        ('git commit -F body.md', True), ('git commit -F okbody.md', False),
+        ('gh pr create --body-file body.md', True), ('gh issue create --body-file=body.md', True),
+        ('gh pr create -F "body.md"', True), ('gh pr create --body-file okbody.md', False),
+        ('gh pr create --body-file -', False),
+    ]:
+        emdash.append((dict(tool('Bash', command=cmd), cwd=str(base)), blocked))
     for payload, blocked in emdash:
         r = hook('emdash-guard', payload)
         assert r.returncode == (2 if blocked else 0), (payload, r.returncode, r.stderr)
@@ -75,6 +84,12 @@ with tempfile.TemporaryDirectory() as tmp:
         git('add', 'leak.txt')
         r = hook('secret-guard', commit, cwd=repo)
         assert r.returncode == 2, (r.stdout, r.stderr)
+        git('reset', '-q')
+        git('add', 'leak.txt')
+        elsewhere = dict(commit, cwd=str(base), tool_input={'command': f'git -C {repo} commit -m x'})
+        assert hook('secret-guard', elsewhere, cwd=base).returncode == 2, 'git -C must scan that repo'
+        git('reset', '-q')
+        assert hook('secret-guard', elsewhere, cwd=base).returncode == 0
         print('secret-guard: clean commit passes, staged secret blocks')
     else:
         print('secret-guard: NOT VERIFIED, gitleaks missing')
