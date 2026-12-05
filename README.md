@@ -10,7 +10,8 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `bootstrap.sh` | both | New-machine setup: packages, mise tools, then `link.sh`. `--link-only` skips installs. |
 | `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.bashrc` and the skill dirs. Branches by OS. |
 | `CHEATSHEET.md` | both | Quick reference: every added tool and skill, and how to use it |
-| `agents/skills/` | both | Repo-owned skills, starting with `dotfiles-sync`; linked through `~/.agents/skills` into Claude and Codex |
+| `agents/skills/` | both | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude and Codex |
+| `agents/bin/` | both | Agent hooks and helpers (see Agent setup). The firstmate launcher and helpers are linked into `~/.local/bin`. |
 | `agents/AGENTS.md` | both | Global rules for every coding agent. Linked into Claude, Codex, opencode and Pi. |
 | `claude/` | both | Claude Code `settings.json`, statusline and Bash Git guard |
 | `codex/` | both | Codex base `config.toml`, `hooks.json` and shared Git guard rules (see Codex config below) |
@@ -57,6 +58,42 @@ Both, optional:
 just integrations   # herdr agent-state hooks
 just nm-init        # no-mistakes gate in every repo with an origin
 ```
+
+## Agent setup
+
+`bootstrap.sh` does most of it on both laptops: it clones firstmate, and `link.sh` wires the global rules, hooks and repo skills into Claude and Codex. Then, once per laptop:
+
+1. Log in to `claude` and `codex`, and run `gh auth login`. route and firstmate work through GitHub issues and PRs.
+2. Clone Matt Pocock's skills. `route` and `/project-setup` read their stage files by path:
+
+   ```bash
+   git clone https://github.com/mattpocock/skills ~/.agents/src/mattpocock-skills
+   ```
+
+   To call a stage yourself (say `/to-spec`), link its folder into `~/.agents/skills/` and rerun `link.sh`.
+3. Open Codex and trust the hooks in `/hooks`. Codex skips them until then.
+4. Run `firstmate` once. It checks its own tools and offers to install what is missing.
+
+**Hooks.** The scripts live in `agents/bin/`, the git guard in `claude/git-guard.sh` and `codex/rules/`. `claude/settings.json` and `codex/hooks.json` wire them. Each script's header has the details; known gaps are under Global hooks below.
+
+| Hook | Runs | What it does |
+|---|---|---|
+| git guard | before a shell command | Blocks git commands that can wipe another agent's work: `add -A` or `.`, `stash`, `reset --hard`, `clean`, `checkout -- <path>`, `restore` of working files, `commit -a`, `switch --discard-changes`, `push --force` (`--force-with-lease` passes) |
+| `usage-guard` | before a spawn or edit | Warns once per session when weekly usage runs ahead of pace. From 95% of the 5-hour window, no new agents: in Claude, non-Opus tickets go to Codex and Opus-level work (Opus and Fable) waits for the reset. From 98%, or 95% of the week, no edits either. See `agents/skills/route/USAGE-GUARD.md` |
+| `emdash-guard` | before an edit, commit or `gh pr`/`gh issue` | Blocks text that adds an em dash |
+| `secret-guard` | before `git commit` | Scans the staged changes with gitleaks and blocks on a finding |
+| `format-after-edit` | after an edit | Formats the edited file with the project's own Biome, when the repo has a Biome config |
+| `check-before-finish` | when the agent stops | Runs the `check:` command from the project's route file when there are changes, and sends the agent back on failure |
+| `notify-waiting` | when the agent waits for you | Desktop notification, only when you are away |
+| `firstmate-session-end` | when a session ends | In firstmate workers only: logs how much the session struggled, so firstmate can pick sessions for `retro` |
+
+herdr's state hook (from `just integrations`) shows each agent in herdr's sidebar. Codex also runs `gh-axi` and `chrome-devtools-axi` at session start for GitHub and browser context; this repo does not install them.
+
+**Updates.** Matt's skills and firstmate stay plain upstream clones that update themselves: Omarchy runs `update-agent-skills` after every system update, and on the Mac `/dotfiles-sync apply` runs it. A desktop notification says when a stage `route` uses has changed (see Skill updates below). A running firstmate picks up new code with `/updatefirstmate`.
+
+**firstmate.** The code is the upstream clone in `~/Projects/firstmate`; never edit it. Its settings are `firstmate/` here. Its working home, `~/.local/state/firstmate`, is scratch that the `firstmate` launcher rebuilds at every start (see `agents/bin/firstmate`). Start it with `firstmate`.
+
+**Add a project.** Clone it into `~/Projects/<name>`, run `/project-setup` in it, and restart `firstmate`. `/project-setup` writes `docs/agents/route.md` (building or live, delivery, check command), the git-ignored state file `.agents/state.md` and `STATUS.md`; rerun it to change a value. For the no-mistakes gate, run `no-mistakes init` in the repo.
 
 ## How things fit
 
