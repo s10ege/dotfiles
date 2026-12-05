@@ -6,6 +6,9 @@
 # Extra arguments go to claude. Keep it bash 3.2 compatible (macOS).
 set -euo pipefail
 export FM_HOME="$HOME/.local/state/firstmate"
+# Never prune branches on its own: the daily check suggests cleanups and the captain approves them.
+# firstmate has no config file for this, so it is an exported variable that every child inherits.
+export FM_FLEET_PRUNE=0
 mkdir -p "$FM_HOME/projects"
 cp -R "$HOME/.config/firstmate/." "$FM_HOME/"
 
