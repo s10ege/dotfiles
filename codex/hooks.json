@@ -57,6 +57,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/notify-waiting Codex",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -97,17 +106,6 @@
       }
     ],
     "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.config/agents/bin/notify-waiting Codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
       {
         "hooks": [
           {

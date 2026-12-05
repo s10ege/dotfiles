@@ -29,6 +29,8 @@ if [ "${1:-}" != "--link-only" ]; then
   mise install
   # firstmate stays an untouched upstream clone; agents/bin/firstmate runs it with a local home.
   [ -d ~/Projects/firstmate ] || git clone https://github.com/kunchenguid/firstmate ~/Projects/firstmate
+  # Matt Pocock's skills: route and /project-setup read their stage files by path.
+  [ -d ~/.agents/src/mattpocock-skills ] || git clone https://github.com/mattpocock/skills ~/.agents/src/mattpocock-skills
 fi
 
 "$c/link.sh"
