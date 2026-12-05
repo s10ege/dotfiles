@@ -11,8 +11,8 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
 H=$t/home; P=$H/Projects; FMH=$H/.local/state/firstmate; reg=$FMH/data/projects.md
-mkdir -p "$P" "$t/bin" "$H/.config"
-mkdir "$H/.config/agents"; for e in "$repo"/agents/*; do ln -s "$e" "$H/.config/agents/"; done   # own local/
+mkdir -p "$P" "$t/bin" "$H/.config/agents"
+ln -s "$repo/agents/bin" "$H/.config/agents/bin"   # own local/
 ln -s "$repo/firstmate" "$H/.config/firstmate"
 # stub claude records cwd, FM_HOME and args; FM_FLEET_PRUNE goes to its own file
 printf '#!/bin/sh\nprintf "cwd=%%s\\nFM_HOME=%%s\\nargs=%%s\\n" "$PWD" "$FM_HOME" "$*" > "%s/claude.out"\nprintf "%%s\\n" "${FM_FLEET_PRUNE-unset}" > "%s/prune.out"\n' "$t" "$t" > "$t/bin/claude"
