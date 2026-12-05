@@ -30,6 +30,7 @@ uv = "latest"            # mise installs pipx: packages with uv
 "aqua:ajeetdsouza/zoxide" = "latest"
 "aqua:junegunn/fzf" = "latest"
 "aqua:jqlang/jq" = { version = "latest", os = ["macos"] }  # macOS 13 has no jq; usage-guard and the Claude statusline need it
+ffmpeg = "latest"
 
 [settings.upgrade]
 auto_prune = false        # Omarchy sets this in /etc/mise/conf.d/omarchy.toml; the Mac needs it here
