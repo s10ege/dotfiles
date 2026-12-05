@@ -9,7 +9,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 |---|---|---|
 | `bootstrap.sh` | both | New-machine setup: packages, mise tools, then `link.sh`. `--link-only` skips installs. |
 | `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.bashrc` and the skill dirs. Branches by OS. |
-| `CHEATSHEET.md` | both | Quick reference: every added tool and skill, and how to use it |
+| [`CHEATSHEET.md`](CHEATSHEET.md) | both | Usage guide: every agent command, skill and hook by when you reach for it, then terminal tools, dotfiles tasks and Mac keys |
 | `agents/skills/` | both | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude and Codex |
 | `agents/bin/` | both | Agent hooks and helpers (see Agent setup). The firstmate launcher and helpers are linked into `~/.local/bin`. |
 | `agents/AGENTS.md` | both | Global rules for every coding agent. Linked into Claude, Codex, opencode and Pi. |
@@ -60,6 +60,8 @@ just nm-init        # no-mistakes gate in every repo with an origin
 ```
 
 ## Agent setup
+
+What to use when, once it is set up: [CHEATSHEET.md](CHEATSHEET.md#agents-what-to-use-when).
 
 `bootstrap.sh` does most of it on both laptops: it clones firstmate, and `link.sh` wires the global rules, hooks and repo skills into Claude and Codex. Then, once per laptop:
 
