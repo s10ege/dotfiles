@@ -82,7 +82,8 @@ translation.
 
 Run `bash "$HOME/.config/agents/skills/dotfiles-sync/apply.sh"`. This records old
 HEAD, pulls with `--ff-only`, reports `git diff --name-status OLD HEAD`, and runs
-only the needed link/install/reload steps for this OS. Report what ran and any
+only the needed link/install/reload steps for this OS, then on the Mac
+`update-agent-skills`. Report what ran and any
 failure; never run bootstrap or package cleanup. If a step fails after the pull,
 the output identifies the failed command and old/new HEAD: fix the cause and
 rerun that command explicitly, since another pull may have no incoming diff.

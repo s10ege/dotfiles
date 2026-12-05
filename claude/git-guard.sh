@@ -8,6 +8,19 @@ import shlex
 import sys
 
 
+def short(options, valued):
+    # Letters of short-option clusters such as -am; a valued letter takes the rest
+    # of its word. Words with whitespace are values such as commit messages.
+    letters = set()
+    for a in options:
+        if a[:1] == "-" and a[:2] != "--" and not any(c.isspace() for c in a):
+            for c in a[1:]:
+                letters.add(c)
+                if c in valued:
+                    break
+    return letters
+
+
 def forbidden(words):
     # Git global options with separate values; attached and = forms skip below.
     valued = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
@@ -31,7 +44,20 @@ def forbidden(words):
     if command == "reset":
         return any(a.split("=", 1)[0] == "--hard" for a in options)
     if command in ("checkout", "co"):
-        return broad
+        return (broad or ("--" in args and bool(paths))
+                or "--force" in options or "f" in short(options, "bB"))
+    if command in ("commit", "ci"):
+        return "--all" in options or "a" in short(options, "mFcCtuS")
+    if command == "restore":
+        letters = short(options, "sU")
+        staged = "--staged" in options or "S" in letters
+        return not staged or "--worktree" in options or "W" in letters
+    if command == "switch":
+        return ("--discard-changes" in options or "--force" in options
+                or "f" in short(options, "cC"))
+    if command == "push":
+        return ("--force" in options or "f" in short(options, "o")
+                or any(a.startswith("+") for a in args))
     return False
 
 
@@ -57,7 +83,7 @@ try:
     command = json.load(sys.stdin)["tool_input"]["command"]
     if not isinstance(command, str):
         raise ValueError("command must be a string")
-    denied = blocked(command)
+    denied = blocked(command.replace("\\\n", ""))
 except (ValueError, KeyError, TypeError):
     print("Git guard could not parse this Bash request; use a simple literal command.", file=sys.stderr)
     sys.exit(2)

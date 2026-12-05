@@ -17,12 +17,13 @@ removed=$(j '.cost.total_lines_removed')
 five=$(j '.rate_limits.five_hour.used_percentage')
 week=$(j '.rate_limits.seven_day.used_percentage')
 five_reset=$(j '.rate_limits.five_hour.resets_at')
+week_reset=$(j '.rate_limits.seven_day.resets_at')
 
 # Hand the limits to hooks (agents/bin/usage-guard cannot see the statusline input).
 if [ -n "$five" ]; then
   mkdir -p ~/.claude/state
-  jq -n --arg f "$five" --arg r "$five_reset" --arg w "${week:-0}" \
-    '{five: ($f|tonumber), five_reset: $r, week: ($w|tonumber)}' > ~/.claude/state/usage.json.tmp \
+  jq -n --arg f "$five" --arg r "$five_reset" --arg w "${week:-0}" --arg wr "$week_reset" \
+    '{five: ($f|tonumber), five_reset: $r, week: ($w|tonumber), week_reset: $wr}' > ~/.claude/state/usage.json.tmp \
     && mv -f ~/.claude/state/usage.json.tmp ~/.claude/state/usage.json
 fi
 

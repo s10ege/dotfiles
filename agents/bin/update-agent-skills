@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Fast-forward the Matt Pocock skills and firstmate clones. Never merges, rebases or discards:
+# a clone with local changes or a diverged branch is left alone and reported.
+# When files of a stage that route uses change, append old/new commits and files to the list
+# and send one desktop notification. Runs as an Omarchy post-update hook and from dotfiles-sync (Mac).
+# Keep it bash 3.2 compatible (macOS). Env overrides exist for tests.
+set -u
+
+skills=${SKILLS_REPO:-$HOME/.agents/src/mattpocock-skills}
+firstmate=${FIRSTMATE_REPO:-$HOME/Projects/firstmate}
+list=${STAGE_LIST:-$HOME/.local/state/agent-skills/stage-changes.txt}
+stages="wayfinder grilling grill-with-docs to-spec to-tickets implement-spec implement triage code-review tdd retro domain-modeling writing-for-agents"
+
+notes=""   # lines for the notification
+log=""     # lines for the list file
+note() { notes="$notes$1"$'\n'; }
+
+# ff_pull <dir> <label>: sets old/new; returns 0 when updated or already current, 1 when left alone.
+ff_pull() {
+  dir=$1; label=$2; old=""; new=""
+  if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+    note "$label: not a git clone ($dir), skipped"; return 1
+  fi
+  if [ -n "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
+    note "$label: local changes, left alone"; return 1
+  fi
+  if ! git -C "$dir" fetch --quiet 2>/dev/null; then
+    note "$label: fetch failed, left alone"; return 1
+  fi
+  if ! git -C "$dir" rev-parse '@{u}' >/dev/null 2>&1; then
+    note "$label: no upstream branch, left alone"; return 1
+  fi
+  old=$(git -C "$dir" rev-parse HEAD)
+  if git -C "$dir" merge-base --is-ancestor '@{u}' HEAD; then
+    new=$old; return 0   # current, or only ahead of upstream: nothing to pull
+  fi
+  if ! git -C "$dir" merge-base --is-ancestor HEAD '@{u}'; then
+    note "$label: diverged from upstream, left alone"; return 1
+  fi
+  if ! git -C "$dir" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
+    note "$label: fast-forward refused, left alone"; return 1
+  fi
+  new=$(git -C "$dir" rev-parse HEAD)
+}
+
+if ff_pull "$skills" "mattpocock-skills" && [ "$old" != "$new" ]; then
+  range="${old:0:7}..${new:0:7}"
+  changed=$(git -C "$skills" diff --name-only "$old" "$new")
+  hit=""
+  for s in $stages; do
+    files=$(printf '%s\n' "$changed" | grep -E "^skills/[^/]+/$s/" || true)
+    [ -n "$files" ] || continue
+    hit="$hit $s"
+    log="$log$s $range"$'\n'"$(printf '%s\n' "$files" | sed 's/^/  /')"$'\n'
+  done
+  [ -z "$hit" ] || note "route stages changed ($range):$hit"
+fi
+
+ff_pull "$firstmate" "firstmate" || true
+
+if [ -n "$log" ]; then
+  mkdir -p "$(dirname "$list")"
+  { printf '%s mattpocock-skills\n' "$(date '+%Y-%m-%d %H:%M')"; printf '%s' "$log"; } >> "$list"
+fi
+
+[ -n "$notes" ] || exit 0
+printf '%s' "$notes" >&2
+body=$(printf '%s' "$notes" | tr '\n' ';' | sed 's/;$//; s/;/; /g')
+[ -z "$log" ] || body="$body (list: $list)"
+if [ "$(uname -s)" = Darwin ]; then
+  osascript -e 'on run {t, b}' -e 'display notification b with title t' -e 'end run' "Agent skills updated" "$body" || true
+else
+  notify-send "Agent skills updated" "$body" || true
+fi
+exit 0
