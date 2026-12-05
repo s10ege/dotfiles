@@ -26,7 +26,7 @@ Route outranks every other skill. Matt Pocock's stage skills decide how each sta
 2. Size the work and pick stages (Defaults); tell the user the pick in one line.
 3. Start the scout in the background when its rule calls for one.
 4. Walk the stages: read each stage's file from the stage map and follow it, with the conflict table applied. Rewrite the effort's state section at every stage change.
-5. The effort ends when the outer merge lands or waits at the merge gate: report outcome-first with the decision log's link, and delete the effort's state section once merged.
+5. The effort ends when the outer merge lands or waits at the merge gate: report outcome-first with the decision log's link. Once merged, add one short dated line to `STATUS.md` (what changed, link), keeping the file within its 150-line cap, and delete the effort's state section.
 
 ## Rules
 
@@ -58,12 +58,12 @@ Every ticket carries a `model:` label: `model:sonnet` by default, `model:opus` w
 
 | Role | Model | Effort |
 |---|---|---|
-| Main session | Opus | high; xhigh during planning stages |
-| Merger, final code-review, `model:opus` tickets | Opus | high; xhigh when debugging |
+| Main session | Opus | xhigh |
+| Merger, final code-review, `model:opus` tickets | Opus | xhigh |
 | Implementer, `model:sonnet` tickets | Sonnet | high |
 | Scout, risky-change review, `model:fable` tickets | Fable | high |
 | Exploration notes, nothing else | Haiku | unchanged |
-| Second opinion, overflow (USAGE-GUARD.md) | Codex `gpt-6.1-sol`; `gpt-6-luna` for exploration notes | high |
+| Second opinion where the repo has no `no-mistakes` remote; overflow (USAGE-GUARD.md) | Codex `gpt-6.1-sol`; `gpt-6-luna` for exploration notes | high |
 
 Claude Code subagents take `model` and `effort`; Codex takes `-m <model> -c model_reasoning_effort=<effort>`.
 
@@ -72,10 +72,9 @@ Claude Code subagents take `model` and `effort`; Codex takes `-m <model> -c mode
 
 ### Review and merging
 
-- Before every outer merge, run Matt's code-review (Opus) and the Codex second opinion (`codex review --base <base> -c model="<Codex model>" -c model_reasoning_effort="high"`) in parallel, plus a Fable review when risky. One fresh implementer fixes the accepted findings; a finding the coordinator rejects becomes a Log decision.
+- Before every outer merge: Matt's code-review (Opus), a second opinion, and a Fable review when risky. Where the repo has a `no-mistakes` remote, push through no-mistakes with its review on; that review is the second opinion. Elsewhere the second opinion is Codex (`codex review --base <base> -c model="<Codex model>" -c model_reasoning_effort="high"`), run in parallel with code-review. One fresh implementer fixes the accepted findings; a finding the coordinator rejects becomes a Log decision.
 - Only Opus or Fable agents merge, inner and outer. A Sonnet, Haiku or Codex agent that reaches a merge asks the user.
 - The outer merge waits for the `check:` command, CI and the reviews to pass. Then a building project merges it and reports; a live project stops at the merge gate with the PR's full URL. Delivery follows the route file.
-- no-mistakes is the push and CI gate only: where the repo has a `no-mistakes` remote, push through it with `--skip=review`, since review already ran.
 
 ### State and reports
 
@@ -104,7 +103,6 @@ Deviate with a one-line reason in the decision log.
 - Hand agents context pointers (spec, ticket, notes) in place of pasted text. Notes and reports go to `~/.cache/route/<repo>/<effort>/`, outside every worktree, linked from the state section.
 - Retry a failed ticket once on the same model, with the failure in the brief, before escalating.
 - Check the decision queue for answers whenever a ticket finishes.
-- The main session's effort is the user's setting: at the first planning stage, remind them in one line that planning runs at `/effort xhigh`.
 
 ## Stage map
 
@@ -137,7 +135,7 @@ Files live under `~/.agents/src/mattpocock-skills/skills/`, a path every agent t
 | wayfinder step 2: no fog, ask the user how to proceed | Continue as small or large work. |
 | implement: run code-review after committing | The implementer stops after committing; the Opus review before the outer merge is the review. |
 | implement-spec step 5: a merger subagent | The merger is Opus, or Fable after escalation. |
-| implement-spec step 7: code-review, then one implementer fixes | Add the Codex second opinion and, when risky, a Fable review. |
+| implement-spec step 7: code-review, then one implementer fixes | Add the second opinion (no-mistakes review, or Codex where the repo has no `no-mistakes` remote) and, when risky, a Fable review. |
 | implement-spec step 8: mark the PR ready for review | Building: Opus merges once green. Live: merge gate. |
 | code-review: ask for the fixed point and the spec | The brief supplies both. |
 | triage, implement-spec: `ready-for-human` | Only after Fable's attempt fails. |
