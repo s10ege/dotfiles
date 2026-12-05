@@ -2,6 +2,16 @@
 
 Shared by Claude Code, Codex, opencode and Pi. Source of truth: `~/.config/agents/AGENTS.md` (symlinked into each agent).
 
+## Current work (last reviewed: 2026-12-03)
+
+- Clipping (`~/Projects/clipper`): top priority, building the pipeline.
+- KuyumApp (`~/Projects/KuyumApp`): commercial readiness; gets a bit more focus than JobHunt once clipping runs.
+- JobHunt (`~/Projects/jobhunt`): follows `docs/roadmap.md`.
+- kapaklikuyumculuk-website (`~/Projects/kapaklikuyumculuk-website`): a separate small project.
+- Deferred: central agent orchestration, until the clipping pipeline runs and the KuyumApp direction is set.
+- One project per session: work only inside the current project's repo.
+- When the review date above is more than 14 days old, tell the user at session start that the two-week review is due.
+
 ## Writing and commits
 
 - Never use the em dash "—". Use plain dash "-" instead.
