@@ -8,7 +8,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | Path | Where | What |
 |---|---|---|
 | `bootstrap.sh` | both | New-machine setup: packages, mise tools, then `link.sh`. `--link-only` skips installs. |
-| `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.bashrc` and the skill dirs. Branches by OS. |
+| `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.local/bin`, `~/.bashrc` and the skill dirs. Branches by OS. |
 | [`CHEATSHEET.md`](CHEATSHEET.md) | both | Usage guide: every agent command, skill and hook by when you reach for it, then terminal tools, dotfiles tasks and Mac keys |
 | `agents/skills/` | both | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude and Codex |
 | `agents/bin/` | both | Agent hooks and helpers (see Agent setup). The firstmate launcher and helpers are linked into `~/.local/bin`. |

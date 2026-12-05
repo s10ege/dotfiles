@@ -5,8 +5,8 @@
 #   daily-done         record the daily check as done now
 #   status             one line per registered project: name posture STATUS.md-lines ok|OVER
 #   room <dir|o/r>     ensure the `suggestion` label exists; exit 0 ("room N") while under 3 open
-#   session <id> <n>   log (or update) an ended worker session with n struggle signals (retries, escalations,
-#                      blocked steps, failed checks)
+#   session <id> <n>   log (or update) an ended worker session with n struggle signals (tool errors
+#                      and failed commands, counted by firstmate-session-end)
 #   retro-pick         once 5 sessions are logged, print the most struggling id (exit 0) and
 #                      reset the log; exit 1 when none or when no session struggled
 set -euo pipefail

@@ -106,7 +106,7 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 | `/handoff` | Summarizes the session so a fresh one can continue | non-project sessions; project work keeps its state in `.agents/state.md` |
 | `~/.config/agents/AGENTS.md` | Global rules for Claude, Codex, opencode and Pi | a rule should change for every agent |
 | `skillspector scan <dir> --no-llm` | Checks a skill for security issues | before installing a new skill |
-| Tests | Each hook and helper has a test next to it (`agents/bin/test-*`, `agents/bin/usage-guard.test.sh`, `claude/test_git_guard.py`) | after changing a hook or helper |
+| Tests | Each hook and helper has a test (`agents/bin/test-*`, `agents/bin/usage-guard.test.sh`, `claude/test_git_guard.py`, and `agents/skills/project-setup/test.py` for `format-after-edit` and `check-before-finish`) | after changing a hook or helper |
 
 ## Terminal tools
 | Tool | What | Use |
