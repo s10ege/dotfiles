@@ -60,3 +60,6 @@ case $(uname -s) in
     ;;
 esac
 if ! "$ran"; then echo 'dotfiles-sync: no install/link/reload steps needed.'; fi
+# Omarchy runs this after each update; the Mac has no such hook, so run it here.
+u="$HOME/.config/agents/bin/update-agent-skills"
+if [ "$(uname -s)" = Darwin ] && [ -x "$u" ]; then run bash "$u"; fi

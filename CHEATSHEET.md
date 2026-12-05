@@ -15,8 +15,6 @@
 |---|---|---|
 | dotfiles-sync | Reviews approved groups, commits/pushes, translates and applies on the peer | `/dotfiles-sync` · `$dotfiles-sync` (Codex); add `apply` to pull locally |
 | handoff | Summarizes the session so a fresh one (or the other agent) can continue | `/handoff` |
-| i-have-adhd | Answer-first, short, numbered replies | `/i-have-adhd` · "stop adhd mode" |
-| ponytail | Simplest possible solution, no over-engineering | "ponytail" / "be lazy" (auto on coding tasks) |
 | Superpowers | Brainstorm → plan → TDD → review workflow | "brainstorm this" · `/superpowers:...` (asks before spawning subagents) |
 | lavish | Opens plans and diffs as HTML you can annotate | "show it in lavish" |
 | no-mistakes | Runs the review pipeline for you | `/no-mistakes` |

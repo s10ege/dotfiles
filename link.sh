@@ -25,6 +25,9 @@ case $(uname -s) in
     [ -e "$t" ] && ln -sfn "$t" "$c/nvim/lua/plugins/theme.lua"
     mkdir -p ~/.local/bin
     ln -sfn "$c/agents/bin/scraper-chromium" ~/.local/bin/scraper-chromium
+    # Omarchy runs this after each update: fast-forward the skill clones and notify on route stage changes.
+    mkdir -p ~/.config/omarchy/hooks/post-update.d
+    ln -sfn "$c/agents/bin/update-agent-skills" ~/.config/omarchy/hooks/post-update.d/update-agent-skills.hook
     ;;
   Darwin)
     # Terminal apps start login shells, which read ~/.bash_profile instead of ~/.bashrc.
