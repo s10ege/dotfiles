@@ -50,3 +50,6 @@ unset f
 
 [[ -r $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"
 [[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
+
+# Machine-local additions (untracked), e.g. project shortcuts
+[[ -r $HOME/.bashrc.local ]] && . "$HOME/.bashrc.local"
