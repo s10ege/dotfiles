@@ -9,25 +9,27 @@ input=$(cat)
 tool=$(printf %s "$input" | jq -r '.tool_name // empty' 2>/dev/null)
 now=$(date +%s)
 
+fields='map(if . == null or . == "" then "-" else . end) | @tsv'
 case $h in
   claude)
     f=$HOME/.claude/state/usage.json
     [ -f "$f" ] || exit 0
-    read -r five reset week wreset < <(jq -r '[.five, .five_reset, .week, (.week_reset | if . == null or . == "" then "-" else . end)] | @tsv' "$f")
+    read -r five reset week wreset < <(jq -r "[.five, .five_reset, .week, .week_reset] | $fields" "$f")
     ;;
   codex)
     f=$(ls -t "$HOME"/.codex/sessions/*/*/*/*.jsonl 2>/dev/null | head -1)
     [ -n "$f" ] || exit 0
-    read -r five reset week < <(tail -n 400 "$f" | grep -a '"rate_limits"' | tail -1 |
-      jq -r '.payload.rate_limits | [.primary.used_percent, .primary.resets_at, .secondary.used_percent, .secondary.resets_at] | @tsv')
+    read -r five reset week wreset < <(tail -n 400 "$f" | grep -a '"rate_limits"' | tail -1 |
+      jq -r ".payload.rate_limits | [.primary.used_percent, .primary.resets_at, .secondary.used_percent, .secondary.resets_at] | $fields")
     ;;
 esac
+for v in five reset week wreset; do [ "${!v}" != - ] || printf -v "$v" %s ''; done
 # A stale reading (nothing refreshed it for 10 minutes) is not a reason to block.
 [ $((now - $(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"))) -lt 600 ] || exit 0
 # resets_at is epoch seconds or an ISO timestamp.
 epoch() {
   case $1 in
-    ''|-) return 1 ;;
+    '') return 1 ;;
     *[!0-9]*) date -d "$1" +%s 2>/dev/null || date -j -u -f '%Y-%m-%dT%H:%M:%S' "${1%%[.Z+]*}" +%s 2>/dev/null ;;
     *) echo "$1" ;;
   esac
@@ -40,18 +42,6 @@ case $tool in
   Edit|Write|MultiEdit|apply_patch) spawn=0 ;;
   *) exit 0 ;;
 esac
-
-# Pace: warn once per session when week usage % exceeds the elapsed % of the 7 days.
-if [ "${week:-0}" -lt 95 ] && wr=$(epoch "${wreset:-}"); then
-  elapsed=$(( (604800 - (wr - now)) * 100 / 604800 ))
-  sid=$(printf %s "$input" | jq -r '.session_id // empty' 2>/dev/null)
-  mark=$HOME/.cache/usage-guard-pace-${sid:-nosession}
-  if [ "${week:-0}" -gt "$elapsed" ] && [ "$elapsed" -ge 0 ] && [ ! -e "$mark" ]; then
-    mkdir -p "$HOME/.cache" && : > "$mark"
-    msg="route: 7-day usage ${week}% is ahead of an even pace (${elapsed}% of the week gone). Prefer cheaper tiers and fewer agents."
-    jq -n --arg m "$msg" '{systemMessage: $m, hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $m}}'
-  fi
-fi
 
 at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null || date -r "$reset" '+%H:%M' 2>/dev/null)
 if [ "${week:-0}" -ge 95 ]; then
@@ -67,5 +57,16 @@ fi
 if [ "$five" -ge 98 ] || { [ "$five" -ge 95 ] && [ "$spawn" = 1 ]; }; then
   echo "route: 5-hour usage ${five}%. Spawn nothing new. Commit WIP to the task branch (local, no push) and stop. Orchestrator: write the handoff with session-handoff, schedule the resume for ${at:-the reset}." >&2
   exit 2
+fi
+# Pace: warn once per session when week usage % exceeds the elapsed % of the 7 days.
+if wr=$(epoch "${wreset:-}"); then
+  elapsed=$(( (604800 - (wr - now)) * 100 / 604800 ))
+  sid=$(printf %s "$input" | jq -r '.session_id // empty' 2>/dev/null)
+  mark=$HOME/.cache/usage-guard-pace-${sid:-nosession}
+  if [ "${week:-0}" -gt "$elapsed" ] && [ "$elapsed" -ge 0 ] && [ ! -e "$mark" ]; then
+    mkdir -p "$HOME/.cache" && : > "$mark"
+    msg="route: 7-day usage ${week}% is ahead of an even pace (${elapsed}% of the week gone). Prefer cheaper tiers and fewer agents."
+    jq -n --arg m "$msg" '{systemMessage: $m, hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $m}}'
+  fi
 fi
 exit 0

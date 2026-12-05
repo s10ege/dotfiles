@@ -76,6 +76,12 @@ TABLE = [  # command, Claude hook, Codex rules
     ('git checkout -- own.txt', B, B),
     ('git co -- own.txt', B, B),
     ('git checkout main -- own.txt', B, GAP),
+    # Forced checkout, same effect as a forced switch.
+    ('git checkout -f main', B, B),
+    ('git checkout --force main', B, B),
+    ('git co -f main', B, B),
+    ('git checkout main -f', B, GAP),
+    ('git checkout -qf main', B, GAP),
     # Switch that discards changes.
     ('git switch --discard-changes main', B, B),
     ('git switch --force main', B, B),
@@ -89,6 +95,9 @@ TABLE = [  # command, Claude hook, Codex rules
     ('git push -f origin task', B, B),
     ('git push origin main --force', B, GAP),
     ('git push -uf origin task', B, GAP),
+    ('git push origin +task', B, GAP),
+    ('git push origin +HEAD:main', B, GAP),
+    ('git push -u origin "+task"', B, GAP),
     # Allowed.
     ('git status --porcelain=v1 -z', A, A),
     ('git add own.txt', A, A),
@@ -118,6 +127,9 @@ TABLE = [  # command, Claude hook, Codex rules
     ('git checkout -b task', A, A),
     ('git checkout -b task --', A, A),
     ('git co main', A, A),
+    ('git checkout -b fix', A, A),
+    ('git checkout -bfix', A, A),
+    ('git checkout main own.txt', A, A),  # Known gap in both layers.
     ('git switch main', A, A),
     ('git switch -', A, A),
     ('git switch -c task', A, A),
@@ -126,6 +138,7 @@ TABLE = [  # command, Claude hook, Codex rules
     ('git push --force-with-lease origin task', A, A),
     ('git push --force-with-lease=task origin task', A, A),
     ('git push -u origin task', A, A),
+    ('git push origin HEAD:main', A, A),
     ('git push no-mistakes', A, A),
 ]
 

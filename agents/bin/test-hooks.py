@@ -73,6 +73,22 @@ with tempfile.TemporaryDirectory() as tmp:
     commit = {'tool_name': 'Bash', 'tool_input': {'command': 'git commit -m x'}, 'cwd': str(repo)}
     other = dict(commit, tool_input={'command': 'git status'})
     assert hook('secret-guard', other, cwd=repo).returncode == 0
+    # The scan sees only the current index of one repo, so these block before any scan.
+    unsafe = [
+        'git add leak.txt && git commit -m x', 'git stage leak.txt; git commit -m x',
+        'git rm -q --cached ok.txt && git commit -m x', 'git apply --cached p.diff && git commit -m x',
+        'git commit -m x leak.txt', 'git commit -m x -- leak.txt', 'git commit -o -m x leak.txt',
+        'git commit -qi -m x', 'git commit --only -m x', 'git commit --pathspec-from-file=list -m x',
+        f'cd {repo} && git commit -m x', f'pushd {repo} && git commit -m x',
+        f'git -C {repo} -C . commit -m x', f'git -c a.b=c -C {repo} commit -m x',
+        f'git -C {base} status && git -C {repo} commit -m x', f'git commit -m x; git -C {base} commit -m y',
+        'GIT_INDEX_FILE=/tmp/index git commit -m x', 'git --git-dir=.git commit -m x',
+        'bash -c "git add leak.txt && git commit -m x"',
+    ]
+    for cmd in unsafe:
+        r = hook('secret-guard', dict(commit, tool_input={'command': cmd}), cwd=repo)
+        assert r.returncode == 2 and 'commit in the next' in r.stderr, (cmd, r.returncode, r.stderr)
+    print(f'secret-guard: {len(unsafe)} stage-or-move-and-commit commands block')
     if GITLEAKS:
         (repo / 'ok.txt').write_text('nothing secret\n')
         git('add', 'ok.txt')
@@ -90,6 +106,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert hook('secret-guard', elsewhere, cwd=base).returncode == 2, 'git -C must scan that repo'
         git('reset', '-q')
         assert hook('secret-guard', elsewhere, cwd=base).returncode == 0
+        for cmd in ['git commit -m "docs: git add -p and git rm tips"', 'git commit -m x 2>&1 | tail -1',
+                    'git commit --author "A <a@example.invalid>" -m x && git push',
+                    "git commit -m \"$(cat <<'EOF'\nfix: thing\nEOF\n)\"",
+                    'git commit --amend --no-edit', 'git log --grep commit']:
+            r = hook('secret-guard', dict(commit, tool_input={'command': cmd}), cwd=repo)
+            assert r.returncode == 0, (cmd, r.stderr)
         print('secret-guard: clean commit passes, staged secret blocks')
     else:
         print('secret-guard: NOT VERIFIED, gitleaks missing')

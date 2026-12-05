@@ -44,7 +44,8 @@ def forbidden(words):
     if command == "reset":
         return any(a.split("=", 1)[0] == "--hard" for a in options)
     if command in ("checkout", "co"):
-        return broad or ("--" in args and bool(paths))
+        return (broad or ("--" in args and bool(paths))
+                or "--force" in options or "f" in short(options, "bB"))
     if command in ("commit", "ci"):
         return "--all" in options or "a" in short(options, "mFcCtuS")
     if command == "restore":
@@ -55,7 +56,8 @@ def forbidden(words):
         return ("--discard-changes" in options or "--force" in options
                 or "f" in short(options, "cC"))
     if command == "push":
-        return "--force" in options or "f" in short(options, "o")
+        return ("--force" in options or "f" in short(options, "o")
+                or any(a.startswith("+") for a in args))
     return False
 
 
