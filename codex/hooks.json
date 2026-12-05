@@ -31,6 +31,43 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/format-after-edit",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/check-before-finish",
+            "timeout": 660
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/firstmate-session-end",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/notify-waiting Codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "spawn_agent|apply_patch",
@@ -69,17 +106,6 @@
       }
     ],
     "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.config/agents/bin/notify-waiting Codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
       {
         "hooks": [
           {

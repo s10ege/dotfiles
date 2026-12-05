@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# PostToolUse hook for Claude Code (Edit|Write|MultiEdit) and Codex (apply_patch).
+# When the repo has a Biome config, formats just the edited files with the project's own Biome.
+# Format only, no lint fixes; never blocks. Hook JSON on stdin.
+set -u
+in=$(cat)
+cwd=$(printf '%s' "$in" | jq -r '.cwd // empty'); [ -n "$cwd" ] || cwd=$PWD
+files=$(printf '%s' "$in" | jq -r '
+  .tool_input
+  | (.file_path // empty),
+    ((.command // "") | if type == "string" then split("\n")[] | select(test("^\\*\\*\\* (Update|Add) File: ")) | sub("^\\*\\*\\* (Update|Add) File: "; "") else empty end)')
+printf '%s\n' "$files" | while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  case $f in /*) ;; *) f=$cwd/$f ;; esac
+  [ -f "$f" ] || continue
+  d=$(dirname "$f")
+  root=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null) || continue
+  # Nearest Biome config at or above the file, within the repo.
+  c=$d
+  while :; do
+    if [ -f "$c/biome.json" ] || [ -f "$c/biome.jsonc" ]; then break; fi
+    [ "$c" = "$root" ] && { c=; break; }
+    c=$(dirname "$c")
+  done
+  [ -n "$c" ] || continue
+  bin=$c/node_modules/.bin/biome
+  [ -x "$bin" ] || bin=$root/node_modules/.bin/biome
+  [ -x "$bin" ] || continue
+  (cd "$c" && "$bin" format --write --no-errors-on-unmatched "$f" >/dev/null 2>&1)
+done
+exit 0

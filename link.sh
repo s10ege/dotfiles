@@ -4,7 +4,7 @@
 set -euo pipefail
 c=$(cd "$(dirname "$0")" && pwd -P)
 
-mkdir -p ~/.claude ~/.codex ~/.pi/agent ~/.no-mistakes
+mkdir -p ~/.claude ~/.codex ~/.pi/agent ~/.no-mistakes ~/.local/bin
 ln -sfn "$c/bash/bashrc"              ~/.bashrc
 ln -sfn "$c/agents/AGENTS.md"         ~/.claude/CLAUDE.md
 ln -sfn "$c/claude/settings.json"     ~/.claude/settings.json
@@ -17,6 +17,9 @@ ln -sfn "$c/codex/rules/git-guard.rules" ~/.codex/rules/git-guard.rules
 ln -sfn ../agents/AGENTS.md           "$c/opencode/AGENTS.md"
 ln -sfn "$c/agents/AGENTS.md"         ~/.pi/agent/AGENTS.md
 ln -sfn "$c/no-mistakes/config.yaml"  ~/.no-mistakes/config.yaml
+ln -sfn "$c/agents/bin/firstmate-focus" ~/.local/bin/firstmate-focus
+ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
+ln -sfn "$c/agents/bin/firstmate-upkeep" ~/.local/bin/firstmate-upkeep
 
 case $(uname -s) in
   Linux)

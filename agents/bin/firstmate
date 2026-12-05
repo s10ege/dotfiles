@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Start a firstmate session (Claude in the ~/Projects/firstmate clone) with FM_HOME set.
+# The clone stays untouched upstream code. Its home is a local scratch folder rebuilt here on
+# every start: settings are copied from ~/.config/firstmate (firstmate refuses symlinked memory
+# files), and the project registry comes from each ~/Projects/<name>/docs/agents/route.md.
+# Extra arguments go to claude. Keep it bash 3.2 compatible (macOS).
+set -euo pipefail
+export FM_HOME="$HOME/.local/state/firstmate"
+# Never prune branches on its own: the daily check suggests cleanups and the captain approves them.
+# firstmate has no config file for this, so it is an exported variable that every child inherits.
+export FM_FLEET_PRUNE=0
+mkdir -p "$FM_HOME/projects"
+cp -R "$HOME/.config/firstmate/." "$FM_HOME/"
+# The captain's project priority order lives in a private, untracked file (agents/local/ is git-ignored).
+prio=$HOME/.config/agents/local/priorities.md
+if [ -f "$prio" ]; then cp "$prio" "$FM_HOME/data/priorities.md"; else rm -f "$FM_HOME/data/priorities.md"; fi
+
+# key: value line from a route file
+val() { awk -v k="$1:" '$1 == k { print $2; exit }' "$2"; }
+
+{
+  printf '# Projects\n\nRebuilt by the firstmate launcher from ~/Projects/*/docs/agents/route.md at every start; change the route file, not this list.\n\n'
+  for d in "$HOME"/Projects/*; do
+    n=${d##*/}; r=$d/docs/agents/route.md
+    # Main clones only: a linked worktree (.git file) carries the same route file.
+    [ -d "$d/.git" ] && [ -f "$r" ] || continue
+    case $(val delivery "$r") in
+      local) mode=local-only ;;
+      *) if [ "$(val no-mistakes "$r")" = yes ]; then mode=no-mistakes; else mode=direct-PR; fi ;;
+    esac
+    # Anything but posture: building counts as live.
+    p=$(val posture "$r")
+    if [ "$p" = building ]; then mode="$mode +yolo"; else p=live; fi
+    printf -- '- %s [%s] - %s project; route file %s\n' "$n" "$mode" "$p" "$r"
+    l=$FM_HOME/projects/$n
+    [ -e "$l" ] && [ ! -L "$l" ] || ln -sfn "$d" "$l"
+  done
+} > "$FM_HOME/data/projects.md"
+# Drop links to projects that lost their route file.
+for l in "$FM_HOME"/projects/*; do
+  if [ -L "$l" ] && [ ! -f "$l/docs/agents/route.md" ]; then rm "$l"; fi
+done
+
+# Daily check: tell the session when it is due, so it does not rely on remembering.
+note=()
+if "$HOME/.config/agents/bin/firstmate-upkeep" daily-due >/dev/null; then
+  note=(--append-system-prompt "The daily check is due: run it now as the 'Suggestions and status upkeep' section of data/captain.md describes.")
+fi
+
+cd "$HOME/Projects/firstmate"
+exec claude --dangerously-skip-permissions ${note[@]+"${note[@]}"} "$@"

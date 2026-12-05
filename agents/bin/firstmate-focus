@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Focus and held items for the firstmate session (see "Focus" in firstmate/data/captain.md).
+# State lives in the scratch home $FM_HOME/data; claude/statusline.sh shows `line`.
+# Keep it bash 3.2 compatible (macOS).
+#   set <project>                 focus on a registered project
+#   clear                         no focus: every project's news shows as it arrives
+#   hold <project> <kind> <text>  hold one item; kind is decision, blocked, review or done
+#   next                          print and remove the most important item: decisions, then
+#                                 blockers, reviews, finished work, oldest first within each
+#   line                         status-line text ("focus a · waiting: b 1 decision, c 2 done"),
+#                                 empty when nothing is focused or held
+set -euo pipefail
+FM_HOME=${FM_HOME:-$HOME/.local/state/firstmate}
+D=$FM_HOME/data
+F=$D/focus
+Q=$D/held
+mkdir -p "$D"
+
+usage() { sed -n 's/^#   /  /p' "$0" >&2; exit 2; }
+registered() {
+  case $1 in ''|*/*) false ;; *) [ -e "$FM_HOME/projects/$1" ] ;; esac \
+    || { echo "firstmate-focus: $1 is not a registered project" >&2; exit 2; }
+}
+# Held items in walk order as "line<TAB>project<TAB>kind<TAB>text"; index() order is the kind rank.
+walk() {
+  [ -f "$Q" ] || return 0
+  awk -F'\t' -v OFS='\t' '{ print index("decision blocked review done", $2), NR, $0 }' "$Q" \
+    | sort -t $'\t' -k1,1n -k2,2n | cut -f2-
+}
+
+case ${1:-} in
+  set) [ $# -eq 2 ] || usage; registered "$2"; echo "$2" > "$F" ;;
+  clear) rm -f "$F" ;;
+  hold)
+    [ $# -ge 4 ] || usage
+    registered "$2"
+    case $3 in decision|blocked|review|done) ;; *) usage ;; esac
+    p=$2 k=$3
+    shift 3
+    printf '%s\t%s\t%s\n' "$p" "$k" "$(printf '%s' "$*" | tr '\t\n' '  ')" >> "$Q"
+    ;;
+  next)
+    [ $# -eq 1 ] || usage
+    n=$(walk | awk -F'\t' 'NR == 1 { print $1 }')
+    if [ -z "$n" ]; then echo "nothing waits"; exit 0; fi
+    awk -F'\t' -v n="$n" 'NR == n { print $1 " " $2 ": " $3 }' "$Q"
+    awk -v n="$n" 'NR != n' "$Q" > "$Q.tmp" && mv "$Q.tmp" "$Q"
+    ;;
+  line)
+    w=$(walk | awk -F'\t' '
+      !($2 in seen) { seen[$2] = 1; order[++n] = $2 }
+      !(($2, $3) in c) { kinds[$2] = kinds[$2] " " $3 }
+      { c[$2, $3]++ }
+      END {
+        for (i = 1; i <= n; i++) {
+          p = order[i]; s = p
+          k = split(kinds[p], ks, " ")
+          for (j = 1; j <= k; j++) {
+            m = c[p, ks[j]]
+            s = s " " m " " ks[j] (m > 1 && ks[j] ~ /^(decision|review)$/ ? "s" : "")
+          }
+          out = out (i > 1 ? ", " : "") s
+        }
+        if (n) print "waiting: " out
+      }')
+    f=$(cat "$F" 2>/dev/null || true)
+    f=${f:+focus $f}
+    if [ -n "$f" ] && [ -n "$w" ]; then echo "$f · $w"; elif [ -n "$f$w" ]; then echo "$f$w"; fi
+    ;;
+  *) usage ;;
+esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code statusline (black & red powerline style):
-#   model | dir  branch | ctx bar | 5h/7d usage | cost | time | lines
+#   model | dir  branch | firstmate focus | ctx bar | 5h/7d usage | cost | time | lines
 # Needs a Nerd Font / powerline font for the arrow and icon glyphs.
 input=$(cat)
 LIMIT=275000
@@ -111,6 +111,12 @@ if [ -n "$cwd" ]; then
     [ -n "$(git -C "$cwd" --no-optional-locks status --porcelain 2>/dev/null)" ] && dirty=" $(fg 196)●$(fg 217)"
     dark 217 "${I_GIT} ${branch}${dirty}"
   fi
+fi
+
+# 2b. firstmate focus and held items (agents/bin/firstmate-focus); workers carry FM_TASK_ID
+if [ -n "${FM_HOME:-}" ] && [ -z "${FM_TASK_ID:-}" ]; then
+  fm=$(firstmate-focus line 2>/dev/null)
+  [ -n "$fm" ] && dark 223 "⚓ ${fm}"
 fi
 
 # 3. Context window

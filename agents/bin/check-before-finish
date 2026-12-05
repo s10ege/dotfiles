@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Stop hook for Claude Code and Codex. Runs the `check:` command from docs/agents/route.md when the
+# worktree has changes; on failure blocks the stop with the output so the agent fixes it.
+# Projects without a check line are skipped. stop_hook_active (a stop already forced by a hook) never re-blocks.
+set -u
+in=$(cat)
+[ "$(printf '%s' "$in" | jq -r '.stop_hook_active // false')" = true ] && exit 0
+cwd=$(printf '%s' "$in" | jq -r '.cwd // empty'); [ -n "$cwd" ] || cwd=$PWD
+root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
+route=$root/docs/agents/route.md
+[ -f "$route" ] || exit 0
+cmd=$(sed -n 's/^check:[[:space:]]*//p' "$route" | head -1)
+cmd=${cmd#\`}; cmd=${cmd%\`}
+[ -n "$cmd" ] && [ "$cmd" != none ] || exit 0
+[ -n "$(git -C "$root" status --porcelain)" ] || exit 0
+limit=; command -v timeout >/dev/null && limit='timeout 600'
+out=$(cd "$root" && $limit bash -c "$cmd" 2>&1) && exit 0
+jq -n --arg c "$cmd" --arg o "$(printf '%s' "$out" | tail -n 80)" \
+  '{decision: "block", reason: ("route: the check command failed (" + $c + "). Fix the failures, then finish.\n\n" + $o)}'
+exit 0

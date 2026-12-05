@@ -2,16 +2,6 @@
 
 Shared by Claude Code, Codex, opencode and Pi. Source of truth: `~/.config/agents/AGENTS.md` (symlinked into each agent).
 
-## Current work (last reviewed: 2026-12-03)
-
-- Clipping (`~/Projects/clipper`): top priority, building the pipeline.
-- KuyumApp (`~/Projects/KuyumApp`): commercial readiness; gets a bit more focus than JobHunt once clipping runs.
-- JobHunt (`~/Projects/jobhunt`): follows `docs/roadmap.md`.
-- kapaklikuyumculuk-website (`~/Projects/kapaklikuyumculuk-website`): a separate small project.
-- Deferred: central agent orchestration, until the clipping pipeline runs and the KuyumApp direction is set.
-- One project per session: work only inside the current project's repo.
-- When the review date above is more than 14 days old, tell the user at session start that the two-week review is due.
-
 ## Writing and commits
 
 - Never use the em dash "—". Use plain dash "-" instead.
@@ -31,13 +21,28 @@ Shared by Claude Code, Codex, opencode and Pi. Source of truth: `~/.config/agent
 
 ## Process
 
-- State assumptions. If a request has several readings or something is unclear, ask instead of picking silently. Push back when a simpler approach exists.
+- State assumptions. Push back when a simpler approach exists.
 - Turn tasks into verifiable goals (a test, a command, an observable result) and loop until verified.
 - When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user would experience it as possible.
   This makes sure you find the real problem so your fix will actually solve it.
-- Before using "dynamic workflows", "ultra code", Superpowers subagent execution, or any harness feature that immediately spawns a large swarm of subagents, always explain the tradeoffs and ask the user for explicit approval.
-- For Pocock skills (`implement-spec`, `implement`, `to-tickets`, `triage`) and any subagent fan-out, invoke `route` first: it sets models, parallelism and the usage-limit stop, and replaces the approval rule above for that fan-out.
 - Start every subagent or helper agent you spawn in bypass-permissions mode (Claude Code `mode: "bypassPermissions"` / `--dangerously-skip-permissions`, Codex `--dangerously-bypass-approvals-and-sandbox`), not manual or auto approval.
+
+## Decisions
+
+Every real choice falls in one group:
+
+- **Ask**: user-visible behaviour or scope the request leaves open, anything risky, anything in an owner-only area. Research it first and bring a recommendation with the rejected alternatives, so "yes" accepts it.
+- **Log**: every other real choice. Make it, then record the choice, its reason and the rejected alternative where the user reads it (route's decision log, or your report).
+- **Never asked**: style that follows the existing code or the formatter. Anything user-visible belongs to Ask or Log.
+
+## Pipeline
+
+- `/route <goal>` runs project work and outranks every other skill. Invoke `route` before a Pocock stage or a subagent fan-out in a project; it holds the details behind this section.
+- Each project declares its posture, building or live, in `docs/agents/route.md`; a project without that file counts as live.
+- Work stops for the user at two gates. Spec gate: approving a spec authorizes its whole fan-out, with the usage guard as the safety limit. Merge gate: on a live project, an outer merge (into main) waits for the user once checks and reviews pass.
+- A swarm with no approved spec behind it (dynamic workflows, ultra code, Superpowers subagent execution) needs the user's explicit approval after you explain the tradeoffs.
+- Only Opus or Fable agents merge, whether into an integration branch or main. Any other agent (Sonnet, Haiku, Codex) that reaches a merge asks the user.
+- Codex gives the second-opinion review where the repo has no `no-mistakes` remote, and takes overflow tickets when the Claude 5-hour window nears its limit.
 
 ## Running alongside other agents
 

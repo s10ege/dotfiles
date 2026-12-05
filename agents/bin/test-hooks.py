@@ -153,4 +153,18 @@ with tempfile.TemporaryDirectory() as tmp:
                    env=dict(nenv, NOTIFY_WAITING_AWAY='1'), check=True)
     assert 'need you' in log.read_text()
     print('notify-waiting: silent when present, fires when away')
+# Wiring: a repeated event key in a hooks file makes the JSON loader keep only the last one.
+def no_duplicate_keys(pairs):
+    keys = [k for k, _ in pairs]
+    dup = sorted({k for k in keys if keys.count(k) > 1})
+    assert not dup, f'duplicate keys {dup}'
+    return dict(pairs)
+
+
+REPO = BIN.parent.parent
+for f in ('claude/settings.json', 'codex/hooks.json'):
+    wiring = json.loads((REPO / f).read_text(), object_pairs_hook=no_duplicate_keys)
+stop = [h['command'] for g in wiring['hooks']['Stop'] for h in g['hooks']]
+assert any('check-before-finish' in c for c in stop) and any('notify-waiting' in c for c in stop), stop
+print('wiring: no repeated keys; Codex Stop runs check-before-finish and notify-waiting')
 print('all hook tests passed')

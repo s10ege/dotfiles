@@ -8,12 +8,14 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | Path | Where | What |
 |---|---|---|
 | `bootstrap.sh` | both | New-machine setup: packages, mise tools, then `link.sh`. `--link-only` skips installs. |
-| `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.bashrc` and the skill dirs. Branches by OS. |
-| `CHEATSHEET.md` | both | Quick reference: every added tool and skill, and how to use it |
-| `agents/skills/` | both | Repo-owned skills, starting with `dotfiles-sync`; linked through `~/.agents/skills` into Claude and Codex |
+| `link.sh` | both | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.local/bin`, `~/.bashrc` and the skill dirs. Branches by OS. |
+| [`CHEATSHEET.md`](CHEATSHEET.md) | both | Usage guide: every agent command, skill and hook by when you reach for it, then terminal tools, dotfiles tasks and Mac keys |
+| `agents/skills/` | both | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude and Codex |
+| `agents/bin/` | both | Agent hooks and helpers (see Agent setup). The firstmate launcher and helpers are linked into `~/.local/bin`. |
 | `agents/AGENTS.md` | both | Global rules for every coding agent. Linked into Claude, Codex, opencode and Pi. |
 | `claude/` | both | Claude Code `settings.json`, statusline and Bash Git guard |
 | `codex/` | both | Codex base `config.toml`, `hooks.json` and shared Git guard rules (see Codex config below) |
+| `firstmate/` | both | firstmate settings in its home layout: `data/captain.md` preferences and `config/` choices. `agents/bin/firstmate` (linked to `~/.local/bin`) copies them into the scratch home `~/.local/state/firstmate`, registers every `~/Projects` clone with a `docs/agents/route.md`, and starts a session in the `~/Projects/firstmate` clone. |
 | `no-mistakes/config.yaml` | both | Global no-mistakes gate config (reviewer: claude, then codex) |
 | `bash/bashrc` | both | Linked to `~/.bashrc`. Aliases `cc` (Claude) and `co` (Codex), `y` (yazi), atuin. Uses Omarchy's rc when present, else sets up the few Omarchy defaults itself. Sources the untracked `~/.bashrc.local` for machine-local shortcuts. |
 | `mise/config.toml` | both | Every shared CLI tool and its version (agents, gh, node, nvim, starship, atuin, lazygit, just, rg, fd, yazi, herdr, no-mistakes, zoxide, fzf, gitleaks) |
@@ -56,6 +58,28 @@ Both, optional:
 just integrations   # herdr agent-state hooks
 just nm-init        # no-mistakes gate in every repo with an origin
 ```
+
+## Agent setup
+
+What to use when, once it is set up: [CHEATSHEET.md](CHEATSHEET.md#agents-what-to-use-when).
+
+`bootstrap.sh` does most of it on both laptops: it clones firstmate and Matt Pocock's skills (`route` and `/project-setup` read their stage files by path), and `link.sh` wires the global rules, hooks and repo skills into Claude and Codex. Then, once per laptop:
+
+1. Log in to `claude` and `codex`, and run `gh auth login`. route and firstmate work through GitHub issues and PRs.
+2. Open Codex and trust the hooks in `/hooks`. Codex skips them until then.
+3. Run `firstmate` once. It checks its own tools and offers to install what is missing.
+
+To call one of Matt's stages yourself (say `/to-spec`), link its folder into `~/.agents/skills/` and rerun `link.sh`.
+
+**Hooks.** The scripts live in `agents/bin/`, the git guard in `claude/git-guard.sh` and `codex/rules/`; `claude/settings.json` and `codex/hooks.json` wire them. What each does: [CHEATSHEET, While agents work](CHEATSHEET.md#while-agents-work); known gaps are under Global hooks below.
+
+herdr's state hook (from `just integrations`) shows each agent in herdr's sidebar. Codex also runs `gh-axi` and `chrome-devtools-axi` at session start for GitHub and browser context; this repo does not install them.
+
+**Updates.** Matt's skills and firstmate stay plain upstream clones that update themselves: Omarchy runs `update-agent-skills` after every system update, and on the Mac `/dotfiles-sync apply` runs it. A desktop notification says when a stage `route` uses has changed (see Skill updates below). A running firstmate picks up new code with `/updatefirstmate`.
+
+**firstmate.** The code is the upstream clone in `~/Projects/firstmate`; never edit it. Its settings are `firstmate/` here. Its working home, `~/.local/state/firstmate`, is scratch that the `firstmate` launcher rebuilds at every start (see `agents/bin/firstmate`). Start it with `firstmate`. Your project priority order goes in the untracked `~/.config/agents/local/priorities.md`; the launcher copies it in and firstmate orders "what needs me today" by it.
+
+**Add a project.** Clone it into `~/Projects/<name>`, run `/project-setup` in it, and restart `firstmate`. `/project-setup` writes `docs/agents/route.md` (building or live, delivery, check command), the git-ignored state file `.agents/state.md` and `STATUS.md`; rerun it to change a value. For the no-mistakes gate, run `no-mistakes init` in the repo.
 
 ## How things fit
 
