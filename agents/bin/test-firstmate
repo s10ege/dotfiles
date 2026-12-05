@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Tests for the firstmate launcher (home wiring, route-file discovery) and its install step,
+# with HOME pointed at a temp dir and claude stubbed. Run: agents/bin/test-firstmate
+# Checks against firstmate's own scripts use a read-only export of ~/Projects/firstmate (skipped if absent).
+set -u
+here=$(cd "$(dirname "$0")" && pwd -P)
+repo=$(cd "$here/../.." && pwd -P)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+fail=0
+check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+H=$t/home; P=$H/Projects; FMH=$H/.local/state/firstmate; reg=$FMH/data/projects.md
+mkdir -p "$P" "$t/bin"; ln -s "$repo" "$H/.config"
+# stub claude records cwd, FM_HOME and args
+printf '#!/bin/sh\nprintf "cwd=%%s\\nFM_HOME=%%s\\nargs=%%s\\n" "$PWD" "$FM_HOME" "$*" > "%s/claude.out"\n' "$t" > "$t/bin/claude"
+chmod +x "$t/bin/claude"
+run() { HOME=$H PATH="$t/bin:$PATH" "$H/.local/bin/firstmate" "$@"; }   # through the link.sh link
+
+mkrepo() { # mkrepo <dir> [route file content]
+  mkdir -p "$1"; git -C "$1" init -q -b main
+  if [ -n "${2:-}" ]; then mkdir -p "$1/docs/agents"; printf '%s\n' "$2" > "$1/docs/agents/route.md"; fi
+  git -C "$1" add -A; git -C "$1" commit -q --allow-empty -m init
+}
+
+# --- install step: bootstrap's clone line (URL rewritten to a local fixture) and link.sh
+git init -q --bare "$t/fm.git"; mkrepo "$t/fm-src"; git -C "$t/fm-src" push -q "$t/fm.git" main 2>/dev/null
+clone=$(grep 'git clone' "$repo/bootstrap.sh")
+clone() { HOME=$H GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$t/fm.git.insteadOf" \
+  GIT_CONFIG_VALUE_0=https://github.com/kunchenguid/firstmate bash -c "$clone" >/dev/null 2>&1; }
+clone
+check "bootstrap clones firstmate when missing" "[ -d '$P/firstmate/.git' ]"
+touch "$P/firstmate/marker"; clone
+check "bootstrap leaves an existing clone alone" "[ -f '$P/firstmate/marker' ]"
+rm "$P/firstmate/marker"
+before=$(git -C "$repo" status --porcelain)
+HOME=$H bash "$repo/link.sh" >/dev/null
+check "link.sh links the launcher" "[ \"\$(readlink '$H/.local/bin/firstmate')\" = '$repo/agents/bin/firstmate' ]"
+check "link.sh leaves the repo unchanged" "[ \"\$(git -C '$repo' status --porcelain)\" = \"\$before\" ]"
+
+# --- discovery fixtures
+mkrepo "$P/alpha" $'# Route\n\nposture: building\ndelivery: pr\nno-mistakes: yes\nowner-only: none\ncheck: npm test\nmodels: none'
+mkrepo "$P/beta"  $'# Route\n\nposture: live\ndelivery: local\nno-mistakes: no\ncheck: none'
+mkrepo "$P/gamma" $'# Route\n\ndelivery: pr\nno-mistakes: no'
+mkrepo "$P/delta"                                          # no route file
+git -C "$P/alpha" worktree add -q "$P/alpha-wt" -b wt      # linked worktree carries the route file
+mkdir -p "$P/plain/docs/agents"; echo 'posture: building' > "$P/plain/docs/agents/route.md"   # not a clone
+echo notes > "$P/README.txt"
+mkdir -p "$FMH/projects" "$FMH/config"
+ln -s "$P/delta" "$FMH/projects/gone"                      # stale link from an earlier start
+echo 7500 > "$FMH/config/startup-memory-budget"            # a file firstmate writes itself
+
+run --resume x
+check "alpha: building, no-mistakes, +yolo" "grep -qx -- '- alpha \[no-mistakes +yolo\] - building project; route file $P/alpha/docs/agents/route.md' '$reg'"
+check "beta: live, local-only" "grep -q -- '^- beta \[local-only\] - live project' '$reg'"
+check "gamma: no posture counts as live, direct-PR" "grep -q -- '^- gamma \[direct-PR\] - live project' '$reg'"
+check "only route-file clones registered" "[ \$(grep -c '^- ' '$reg') = 3 ]"
+check "projects/ links point at the clones" "[ \"\$(readlink '$FMH/projects/alpha')\" = '$P/alpha' ] && [ -L '$FMH/projects/beta' ] && [ -L '$FMH/projects/gamma' ]"
+check "no link for worktree, non-clone, routeless clone or firstmate" "[ ! -e '$FMH/projects/alpha-wt' ] && [ ! -e '$FMH/projects/plain' ] && [ ! -e '$FMH/projects/delta' ] && [ ! -e '$FMH/projects/firstmate' ]"
+check "stale link removed" "[ ! -L '$FMH/projects/gone' ]"
+check "captain.md copied as a regular file" "[ -f '$FMH/data/captain.md' ] && [ ! -L '$FMH/data/captain.md' ] && cmp -s '$FMH/data/captain.md' '$repo/firstmate/data/captain.md'"
+check "config copied" "[ \"\$(cat '$FMH/config/backend')\" = herdr ] && [ \"\$(cat '$FMH/config/crew-harness')\" = claude ]"
+check "firstmate's own config file kept" "[ \"\$(cat '$FMH/config/startup-memory-budget')\" = 7500 ]"
+check "claude starts in the clone with FM_HOME and args" "printf 'cwd=%s\nFM_HOME=%s\nargs=--dangerously-skip-permissions --resume x\n' '$P/firstmate' '$FMH' | cmp -s - '$t/claude.out'"
+check "firstmate clone untouched" "[ -z \"\$(git -C '$P/firstmate' status --porcelain --ignored)\" ]"
+
+cp "$reg" "$t/reg1"; run
+check "second start: same registry" "cmp -s '$t/reg1' '$reg'"
+git -C "$P/gamma" rm -q docs/agents/route.md; run
+check "project losing its route file drops out" "! grep -q gamma '$reg' && [ ! -e '$FMH/projects/gamma' ]"
+rm "$FMH/projects/beta"; mkdir "$FMH/projects/beta"; touch "$FMH/projects/beta/keep"; run
+check "a real directory in projects/ is never replaced" "[ ! -L '$FMH/projects/beta' ] && [ -f '$FMH/projects/beta/keep' ]"
+rm -rf "$FMH/projects/beta"; run
+
+# --- firstmate's own scripts read the generated home (read-only export of the real clone)
+fm=$HOME/Projects/firstmate
+if git -C "$fm" rev-parse -q --verify HEAD >/dev/null 2>&1; then
+  mkdir "$t/fmcode"; git -C "$fm" archive HEAD bin | tar -x -C "$t/fmcode"
+  mode() { FM_HOME=$FMH "$t/fmcode/bin/fm-project-mode.sh" "$@" 2>/dev/null; }
+  check "fm-project-mode: alpha" "[ \"\$(mode alpha)\" = 'no-mistakes on' ]"
+  check "fm-project-mode: beta" "[ \"\$(mode beta)\" = 'local-only off' ]"
+  check "fm-project-mode: branch prefix stays fm/" "[ \"\$(mode --branch-prefix alpha)\" = 'fm/' ]"
+  check "memory budget report accepts captain.md" "FM_HOME=$FMH '$t/fmcode/bin/fm-startup-memory-budget.sh' report >/dev/null 2>&1"
+  git init -q --bare "$t/alpha.git"; git -C "$P/alpha" remote add origin "$t/alpha.git"
+  git -C "$P/alpha" push -q origin main 2>/dev/null; git -C "$P/alpha" fetch -q origin; git -C "$P/alpha" remote set-head origin main >/dev/null
+  sync=$(FM_HOME=$FMH FM_FLEET_PRUNE=0 "$t/fmcode/bin/fm-fleet-sync.sh" 2>&1)
+  check "fleet sync accepts a linked clone root" "printf '%s' \"\$sync\" | grep -q '^alpha: already current'"
+  check "fleet sync skips a local-only project" "printf '%s' \"\$sync\" | grep -q '^beta: skipped: local-only'"
+else
+  echo "skip firstmate script checks (no clone at $fm)"
+fi
+
+[ "$fail" = 0 ] && echo "all passed" || echo "FAILED"
+exit "$fail"
