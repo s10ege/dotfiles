@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Desktop alert that an agent is waiting, sent only when you are away from the machine.
+# Usage: notify-waiting <agent name>  (hook JSON on stdin; its .message is the body when present)
+# Away = screen locked or screensaver running (Omarchy), or 5+ minutes without input (macOS).
+# NOTIFY_WAITING_AWAY=1|0 overrides the check (tests).
+set -u
+agent=${1:-Agent}
+msg=$(jq -r '.message // empty' 2>/dev/null)
+msg=${msg:-Waiting for you}
+
+away() {
+  [ -n "${NOTIFY_WAITING_AWAY:-}" ] && return $((1 - NOTIFY_WAITING_AWAY))
+  case $(uname -s) in
+    Darwin) idle=$(ioreg -c IOHIDSystem | awk '/HIDIdleTime/ { print int($NF / 1000000000); exit }')
+            [ "${idle:-0}" -ge 300 ] ;;
+    *)      omarchy-hyprland-session-locked 2>/dev/null || pgrep -f omarchy-screensaver >/dev/null ;;
+  esac
+}
+
+away || exit 0
+case $(uname -s) in
+  Darwin) osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$agent" "$msg" ;;
+  *)      notify-send "$agent" "$msg" ;;
+esac
+exit 0
