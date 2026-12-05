@@ -133,10 +133,11 @@ Files live under `~/.agents/src/mattpocock-skills/skills/`, a path every agent t
 | to-spec, to-tickets: apply `ready-for-agent` | Also a `model:` label on every ticket. |
 | wayfinder: `wayfinder:` labels are the only labels its tickets carry | `model:` labels go on to-tickets tickets only. |
 | wayfinder step 2: no fog, ask the user how to proceed | Continue as small or large work. |
+| wayfinder step 5: research findings on a pushed `research/<name>` branch | Each research ticket is a Sonnet exploration report in the notes directory; no branch. |
 | implement: run code-review after committing | The implementer stops after committing; the Opus review before the outer merge is the review. |
 | implement-spec step 5: a merger subagent | The merger is Opus, or Fable after escalation. |
 | implement-spec step 7: code-review, then one implementer fixes | Add the second opinion (no-mistakes review, or Codex where the repo has no `no-mistakes` remote) and, when risky, a Fable review. |
 | implement-spec step 8: mark the PR ready for review | Building: Opus merges once green. Live: merge gate. |
 | code-review: ask for the fixed point and the spec | The brief supplies both. |
-| triage, implement-spec: `ready-for-human` | Only after Fable's attempt fails. |
+| triage: `ready-for-human` | Only after Fable's attempt fails. |
 | any stage: tracker missing, run `/setup-matt-pocock-skills` | Suggest `/project-setup`, which runs it. |
