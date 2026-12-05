@@ -42,7 +42,9 @@ A ticket has failed when tests or typecheck stay red after the agent reports don
 
 `usage-guard` (a `PreToolUse` hook) blocks with a message starting "route:".
 
+- 7-day usage ahead of an even spread over the week: a one-time warning per session (not a block). Prefer cheaper tiers and fewer agents.
 - 5-hour usage at 95%: spawn nothing new; in-flight agents finish their ticket. At 98%: edits are blocked too.
+- Claude Code overflow at 95-97%: the hook cannot launch workers, so its block message tells the orchestrator to dispatch each new non-Opus ticket to Codex in a herdr tab (`herdr worktree` for the branch, `herdr tab create`, run `codex` on the ticket, Codex model from the tier table) instead of stopping. A spawn whose `model` is opus or whose prompt has `model:opus` waits for the reset. At 98% and for Codex's own window the plain stop applies.
 - Every in-flight agent commits its work to its own task branch (local, no push).
 - The orchestrator writes one handoff with `session-handoff` (task graph with each ticket done, in flight or not started, branches, worktrees, PR links, next action), then schedules its own resume at the reset time with the continuation prompt: Claude Code uses `CronCreate`; Codex has no scheduler, so the handoff ends with the prompt.
 - 7-day usage at 95%: same handoff, no scheduled resume.
