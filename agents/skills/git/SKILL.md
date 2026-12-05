@@ -47,10 +47,13 @@ local-only delivery instructions: a commit request alone does not authorize a pu
    `git push origin HEAD:<main-branch>` without a PR. Never force push. On failure,
    stop and report it. Do not set up no-mistakes in repos that lack it.
 
-Claude's Bash guard denies all `git stash` forms, including `stash list`, plus
-broad adds and destructive resets/checkouts/clean. It handles literal commands,
-global Git flags and shell separators conservatively; it is not a shell sandbox
-and cannot resolve dynamically constructed commands, aliases or arbitrary scripts.
-Codex's tracked `git-guard.rules` covers literal forbidden prefixes; prefix rules
-cannot skip arbitrary `-C`/`-c` arguments or reordered flags. Rules govern requests
-outside the sandbox, not all execution. Never use these gaps to bypass the rules.
+The Bash guard (`claude/git-guard.sh`, run as a PreToolUse hook by both Claude
+and Codex) denies all `git stash` forms, including `stash list`, broad adds,
+`commit -a`, working-tree restores, path checkouts, forced switches and checkouts,
+force pushes including `+<refspec>` (`--force-with-lease` stays allowed),
+destructive resets and clean. It handles literal commands, global Git flags and
+shell separators conservatively; it is not a shell sandbox and cannot resolve
+dynamically constructed commands, aliases or arbitrary scripts. Known gap:
+`git checkout <tree> <path>` without `--` is not blocked. Codex's
+`git-guard.rules` is a second, literal-prefix layer with the gaps listed at its
+top. Never use these gaps to bypass the rules.

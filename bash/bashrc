@@ -28,10 +28,6 @@ fi
 alias cc='claude --dangerously-skip-permissions'
 alias co='codex --approve-for-me'   # was --full-auto in older Codex
 
-jh() {
-  cd "$HOME/Projects/jobhunt" && ./jh.sh "$@"
-}
-
 # yazi: `y` opens the file manager and cds into the directory you quit in
 y() {
   local tmp cwd
@@ -54,3 +50,6 @@ unset f
 
 [[ -r $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"
 [[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
+
+# Machine-local additions (untracked), e.g. project shortcuts
+[[ -r $HOME/.bashrc.local ]] && . "$HOME/.bashrc.local"

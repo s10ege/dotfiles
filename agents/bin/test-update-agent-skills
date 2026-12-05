@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Tests for update-agent-skills against fixture repos. Run: agents/bin/test-update-agent-skills
+set -u
+here=$(cd "$(dirname "$0")" && pwd -P)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+# stub notifiers record their args
+mkdir "$t/bin"
+for n in notify-send osascript; do
+  printf '#!/bin/sh\necho "$@" >> "%s/notified"\n' "$t" > "$t/bin/$n"; chmod +x "$t/bin/$n"
+done
+
+mkrepo() { # mkrepo <name>: bare upstream, a clone "<name>-up" to push from, and the consumer clone
+  git init -q --bare "$t/$1.git"
+  git clone -q "$t/$1.git" "$t/$1-up" 2>/dev/null
+  mkdir -p "$t/$1-up/skills/engineering/tdd" "$t/$1-up/skills/engineering/other"
+  echo a > "$t/$1-up/skills/engineering/tdd/SKILL.md"; echo a > "$t/$1-up/skills/engineering/other/SKILL.md"
+  git -C "$t/$1-up" add skills; git -C "$t/$1-up" commit -qm init; git -C "$t/$1-up" push -q origin HEAD:main 2>/dev/null
+  git clone -q -b main "$t/$1.git" "$t/$1" 2>/dev/null
+}
+push() { # push <name> <file>: change a file upstream
+  date +%s%N >> "$t/$1-up/$2"; git -C "$t/$1-up" add "$2"; git -C "$t/$1-up" commit -qm change
+  git -C "$t/$1-up" push -q origin HEAD:main 2>/dev/null
+}
+run() {
+  rm -f "$t/notified" "$t/list"
+  PATH="$t/bin:$PATH" SKILLS_REPO="$t/skills" FIRSTMATE_REPO="$t/fm" STAGE_LIST="$t/list" "$here/update-agent-skills" 2>"$t/err"
+}
+synced() { [ "$(git -C "$1" rev-parse HEAD)" = "$(git -C "$1" rev-parse '@{u}')" ]; }
+mkrepo skills; mkrepo fm
+
+# 1 stage file changed
+old=$(git -C "$t/skills" rev-parse --short HEAD)
+push skills skills/engineering/tdd/SKILL.md
+run
+[ "$(wc -l < "$t/notified")" = 1 ] && grep -q tdd "$t/notified" && ok "stage change notifies once" || bad "stage change notifies once"
+grep -q "tdd ${old}\.\." "$t/list" && grep -q "skills/engineering/tdd/SKILL.md" "$t/list" && ok "list has commits and file" || bad "list has commits and file"
+synced "$t/skills" && ok "fast-forwarded" || bad "fast-forwarded"
+
+# 2 no change
+run; [ ! -e "$t/notified" ] && [ ! -e "$t/list" ] && ok "no change, no notification" || bad "no change, no notification"
+
+# 3 non-stage file changed: pulled, no notification
+push skills skills/engineering/other/SKILL.md
+run; [ ! -e "$t/notified" ] && synced "$t/skills" && ok "non-stage change pulled silently" || bad "non-stage change pulled silently"
+
+# 4 firstmate updated silently
+push fm skills/engineering/tdd/SKILL.md
+run; [ ! -e "$t/notified" ] && synced "$t/fm" && ok "firstmate fast-forwarded, no stage notice" || bad "firstmate fast-forwarded, no stage notice"
+
+# 5 dirty clone left alone and reported
+push skills skills/engineering/tdd/SKILL.md; before=$(git -C "$t/skills" rev-parse HEAD)
+echo local >> "$t/skills/skills/engineering/other/SKILL.md"
+run
+[ "$(git -C "$t/skills" rev-parse HEAD)" = "$before" ] && grep -q "local changes" "$t/notified" && grep -q local "$t/skills/skills/engineering/other/SKILL.md" && ok "dirty clone left alone and reported" || bad "dirty clone left alone and reported"
+git -C "$t/skills" restore skills/engineering/other/SKILL.md
+
+# 6 diverged clone left alone and reported
+echo mine > "$t/skills/mine"; git -C "$t/skills" add mine; git -C "$t/skills" commit -qm mine; before=$(git -C "$t/skills" rev-parse HEAD)
+run
+[ "$(git -C "$t/skills" rev-parse HEAD)" = "$before" ] && grep -q diverged "$t/notified" && ok "diverged clone left alone and reported" || bad "diverged clone left alone and reported"
+
+exit $fail
