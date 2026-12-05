@@ -1,0 +1,2 @@
+# The dotfiles repo has no CI; its tests run in the no-mistakes test step.
+no_ci: true
