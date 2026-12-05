@@ -4,7 +4,7 @@ onboarding = false
 
 [theme]
 # tmux ran on the terminal's own palette (bg=default, fg=default, ANSI blue accents)
-name = "dracula"
+name = "tokyo-night-day"
 
 auto_switch = false
 [theme.custom]
