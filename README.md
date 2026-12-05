@@ -15,7 +15,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `claude/` | both | Claude Code `settings.json`, statusline and Bash Git guard |
 | `codex/` | both | Codex base `config.toml`, `hooks.json` and shared Git guard rules (see Codex config below) |
 | `no-mistakes/config.yaml` | both | Global no-mistakes gate config (reviewer: claude, then codex) |
-| `bash/bashrc` | both | Linked to `~/.bashrc`. Aliases `cc` (Claude) and `co` (Codex), `y` (yazi), atuin. Uses Omarchy's rc when present, else sets up the few Omarchy defaults itself. |
+| `bash/bashrc` | both | Linked to `~/.bashrc`. Aliases `cc` (Claude) and `co` (Codex), `y` (yazi), atuin. Uses Omarchy's rc when present, else sets up the few Omarchy defaults itself. Sources the untracked `~/.bashrc.local` for machine-local shortcuts. |
 | `mise/config.toml` | both | Every shared CLI tool and its version (agents, gh, node, nvim, starship, atuin, lazygit, just, rg, fd, yazi, herdr, no-mistakes, zoxide, fzf, gitleaks) |
 | `wezterm/wezterm.lua` | both | Shared terminal config (Tokyo Night, JetBrainsMono Nerd Font) |
 | `nvim/`, `starship.toml`, `git/`, `lazygit/`, `atuin/`, `herdr/` | both | Tool configs, read in place from `~/.config` |
@@ -62,6 +62,7 @@ just nm-init        # no-mistakes gate in every repo with an origin
 - **mise and PATH on Linux.** mise now provides the shared CLIs on both machines, but the pacman/Omarchy copies stay installed on Linux. Interactive shells run `mise activate`, which puts mise's versions first. Non-interactive login shells (ssh commands, the Hyprland session) get Omarchy's PATH, where `/usr/bin` comes before `~/.local/share/mise/shims`, so they keep the pacman copies.
 - **Codex config.** Codex writes machine state into `~/.codex/config.toml` (project trust, hook hashes, notices). That file is therefore a real, untracked file, not a link: `link.sh` rebuilds it as `codex/config.toml` (the tracked base) plus the machine tables it finds in the existing file. Change shared Codex settings in `codex/config.toml` and rerun `link.sh`; settings changed inside Codex are overwritten on the next link. `link.sh` links `codex/rules/git-guard.rules` alongside the machine-owned `~/.codex/rules/default.rules`, preserving existing approvals.
 - **Global hooks** (`agents/bin/`, wired in `claude/settings.json` and `codex/hooks.json`; test with `python3 agents/bin/test-hooks.py`). `emdash-guard` blocks edits, writes, commit messages and `gh pr`/`gh issue` text that ADD an em dash (new count above old). `secret-guard` runs `gitleaks git --staged` before any `git commit` and fails closed if gitleaks is missing. `notify-waiting` sends notify-send (Linux) or osascript (macOS) only when you are away: screen locked or screensaver running on Omarchy, 5+ minutes without input on the Mac. Notification paths: this hook wins for desktop alerts; herdr's agent state is a passive pane indicator and `agentPushNotifEnabled` pushes to your phone, so neither duplicates a desktop popup and both stay on. Codex gaps: no Notification event, so the alert hangs off `PermissionRequest` and `Stop` (every finished turn) instead; hooks are skipped until trusted in `/hooks`; Codex treats hooks as a guardrail, not enforcement. `emdash-guard` also reads files given by `-F`/`--file`/`--body-file`; it misses stdin bodies and shell-made file edits. `secret-guard` honors `git -C <dir>` and blocks a commit command that also stages, gives `git commit` paths or `-i`/`-o`, or changes directory before the commit (stage in one call, commit in the next); `commit -a` is handled separately.
+- **Skill updates.** `agents/bin/update-agent-skills` fast-forwards the Matt Pocock skills clone (`~/.agents/src/mattpocock-skills`) and `~/Projects/firstmate`. It never merges, rebases or discards: a clone with local changes or a diverged branch is left alone and reported. When a skill stage that `route` uses changes, it appends the commits and files to `~/.local/state/agent-skills/stage-changes.txt`. Anything to report goes into one desktop notification. On Omarchy `link.sh` installs it as a post-update hook; on the Mac dotfiles-sync apply runs it.
 - **Claude settings** stay a plain link: they are your own choices, and the herdr hook calls its script through `$HOME`, so the file works on both machines. `just integrations` installs only the hook scripts for Claude and Codex so herdr does not add a second, absolute-path hook.
 - **nvim theme.** On Omarchy `link.sh` links `nvim/lua/plugins/theme.lua` (untracked) to the current Omarchy theme, and the theme switcher plugins load. Without Omarchy, nvim uses tokyonight-night.
 
@@ -110,8 +111,9 @@ there next time. If SSH connected but apply failed, review the printed error.
 The helper refuses local changes and pulls only fast-forward updates. It runs
 `link.sh` for link/agent/home-config changes, `mise install` for the mise manifest,
 Mac Brewfile installs without upgrades, and only the changed OS's window-manager
-reload (AeroSpace validates first). It does not install Linux `packages.txt`
-automatically. If a command fails after pulling, fix it and rerun the printed
+reload (AeroSpace validates first). On the Mac it then always runs
+`update-agent-skills` (see Skill updates above). It does not install Linux
+`packages.txt` automatically. If a command fails after pulling, fix it and rerun the printed
 command; another pull has no diff to replay. New home-directory links belong in
 `link.sh`, so their introduction selects the link step.
 
