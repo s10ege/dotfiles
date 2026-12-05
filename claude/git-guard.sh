@@ -83,7 +83,7 @@ try:
     command = json.load(sys.stdin)["tool_input"]["command"]
     if not isinstance(command, str):
         raise ValueError("command must be a string")
-    denied = blocked(command)
+    denied = blocked(command.replace("\\\n", ""))
 except (ValueError, KeyError, TypeError):
     print("Git guard could not parse this Bash request; use a simple literal command.", file=sys.stderr)
     sys.exit(2)

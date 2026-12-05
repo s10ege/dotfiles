@@ -20,7 +20,7 @@ case $tool in
              [ -f "$f" ] && old=$(count <"$f") ;;
   apply_patch) p=$(jq -r '.tool_input.command // ""' <<<"$in")
              new=$(grep -E '^\+' <<<"$p" | count); old=$(grep -E '^-' <<<"$p" | count) ;;
-  Bash)      c=$(jq -r '.tool_input.command // ""' <<<"$in")
+  Bash)      c=$(jq -r '.tool_input.command // ""' <<<"$in"); c=${c//$'\\\n'/}
              if grep -Eq '\bgit\b.*\bcommit\b|\bgh +(pr|issue)\b' <<<"$c"; then
                new=$(count <<<"$c")
                cwd=$(jq -r '.cwd // empty' <<<"$in"); [ -z "$cwd" ] || cd "$cwd" || exit 2

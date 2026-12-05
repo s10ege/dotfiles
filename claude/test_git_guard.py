@@ -98,6 +98,12 @@ TABLE = [  # command, Claude hook, Codex rules
     ('git push origin +task', B, GAP),
     ('git push origin +HEAD:main', B, GAP),
     ('git push -u origin "+task"', B, GAP),
+    # Backslash-newline continues the command, as in bash.
+    ('git push origin main \\\n --force', B, None),
+    ('git push \\\n --force origin main', B, None),
+    ('git commit \\\n -am msg', B, None),
+    ('git reset \\\n --hard', B, None),
+    ('git commit \\\n -m msg', A, None),
     # Allowed.
     ('git status --porcelain=v1 -z', A, A),
     ('git add own.txt', A, A),

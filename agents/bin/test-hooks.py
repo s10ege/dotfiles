@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (tool('apply_patch', command=f'*** Begin Patch\n*** Update File: f\n@@\n ctx {D}\n-x\n+y\n*** End Patch'), False),
         (tool('Bash', command=f'git commit -m "fix {D} thing"'), True),
         (tool('Bash', command='git commit -m "fix thing"'), False),
+        (tool('Bash', command=f'git \\\ncommit -m "fix {D} thing"'), True),
         (tool('Bash', command=f'gh pr create --body "a {D} b"'), True),
         (tool('Bash', command=f'gh issue comment 3 --body "a {D} b"'), True),
         (tool('Bash', command=f'echo "{D}" | wc -c'), False),
@@ -92,6 +93,7 @@ with tempfile.TemporaryDirectory() as tmp:
         f'git commit -m x; git -C {base} commit -m y',
         'GIT_INDEX_FILE=/tmp/index git commit -m x', 'git --git-dir=.git commit -m x',
         'bash -c "git add leak.txt && git commit -m x"',
+        'git commit \\\n -m x leak.txt', 'git commit -m x \\\n -- leak.txt',
     ]
     for cmd in unsafe:
         r = hook('secret-guard', dict(commit, tool_input={'command': cmd}), cwd=repo)
@@ -113,11 +115,21 @@ with tempfile.TemporaryDirectory() as tmp:
         git('add', 'leak.txt')
         elsewhere = dict(commit, cwd=str(base), tool_input={'command': f'git -C {repo} commit -m x'})
         assert hook('secret-guard', elsewhere, cwd=base).returncode == 2, 'git -C must scan that repo'
-        other_c = dict(elsewhere, tool_input={'command': f'git -C {base} status && git -C {repo} commit -m x'})
-        r = hook('secret-guard', other_c, cwd=base)
-        assert r.returncode == 2 and 'gitleaks flagged' in r.stderr, 'the commit -C picks the scanned repo'
+        # The commit's own -C picks the scanned repo, also across a line continuation or via ~ and $HOME.
+        home = dict(os.environ, HOME=str(base))
+        tilde = ['git -C ~/repo commit -m x', 'git -C "$HOME/repo" commit -m x']
+        for cmd in [f'git -C {base} status && git -C {repo} commit -m x', f'git -C {repo} \\\n commit -m x', *tilde]:
+            r = hook('secret-guard', dict(elsewhere, tool_input={'command': cmd}), home, base)
+            assert r.returncode == 2 and 'gitleaks flagged' in r.stderr, (cmd, r.stderr)
         git('reset', '-q')
         assert hook('secret-guard', elsewhere, cwd=base).returncode == 0
+        for cmd in tilde:
+            r = hook('secret-guard', dict(elsewhere, tool_input={'command': cmd}), home, base)
+            assert r.returncode == 0, (cmd, r.stderr)
+        home.pop('SECRET_GUARD_UNSET', None)
+        r = hook('secret-guard', dict(elsewhere, tool_input={'command': 'git -C "$SECRET_GUARD_UNSET/repo" commit -m x'}),
+                 home, base)
+        assert r.returncode == 2 and 'cannot enter' in r.stderr, 'other shell variables still fail closed'
         allowed(['git commit -m "docs: git add -p and git rm tips"', 'git commit -m x 2>&1 | tail -1',
                  'git commit --author "A <a@example.invalid>" -m x && git push',
                  "git commit -m \"$(cat <<'EOF'\nfix: thing\nEOF\n)\"",
