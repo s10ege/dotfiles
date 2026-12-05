@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix='.git-skill-test-', dir=ROOT) as tmp:
     assert (base / '.codex/skills/git').resolve() == repo / 'agents/skills/git'
     assert (base / '.claude/skills/git').resolve() == repo / 'agents/skills/git'
     settings = json.loads((base / '.claude/settings.json').read_text())
-    assert settings['attribution'] is False
+    assert settings['attribution']['commit'] == settings['attribution']['pr'] == ''
     hook = settings['hooks']['PreToolUse'][0]
     assert hook['matcher'] == 'Bash'
     command = hook['hooks'][0]['command']
