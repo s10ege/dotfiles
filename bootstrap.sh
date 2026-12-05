@@ -27,6 +27,8 @@ if [ "${1:-}" != "--link-only" ]; then
     PATH="$HOME/.local/bin:$PATH"
   fi
   mise install
+  # firstmate stays an untouched upstream clone; agents/bin/firstmate runs it with a local home.
+  [ -d ~/Projects/firstmate ] || git clone https://github.com/kunchenguid/firstmate ~/Projects/firstmate
 fi
 
 "$c/link.sh"

@@ -14,6 +14,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `agents/AGENTS.md` | both | Global rules for every coding agent. Linked into Claude, Codex, opencode and Pi. |
 | `claude/` | both | Claude Code `settings.json`, statusline and Bash Git guard |
 | `codex/` | both | Codex base `config.toml`, `hooks.json` and shared Git guard rules (see Codex config below) |
+| `firstmate/` | both | firstmate settings in its home layout: `data/captain.md` preferences and `config/` choices. `agents/bin/firstmate` (linked to `~/.local/bin`) copies them into the scratch home `~/.local/state/firstmate`, registers every `~/Projects` clone with a `docs/agents/route.md`, and starts a session in the `~/Projects/firstmate` clone. |
 | `no-mistakes/config.yaml` | both | Global no-mistakes gate config (reviewer: claude, then codex) |
 | `bash/bashrc` | both | Linked to `~/.bashrc`. Aliases `cc` (Claude) and `co` (Codex), `y` (yazi), atuin. Uses Omarchy's rc when present, else sets up the few Omarchy defaults itself. |
 | `mise/config.toml` | both | Every shared CLI tool and its version (agents, gh, node, nvim, starship, atuin, lazygit, just, rg, fd, yazi, herdr, no-mistakes, zoxide, fzf, gitleaks) |
