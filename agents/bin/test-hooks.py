@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 BIN = Path(__file__).resolve().parent
-D = '—'
+D = '\u2014'
 GITLEAKS = shutil.which('gitleaks')
 
 

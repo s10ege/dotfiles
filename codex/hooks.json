@@ -57,6 +57,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "bash \"$HOME/.config/claude/git-guard.sh\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "$HOME/.config/agents/bin/secret-guard",
             "timeout": 30
           }
