@@ -49,6 +49,7 @@ echo notes > "$P/README.txt"
 mkdir -p "$FMH/projects" "$FMH/config"
 ln -s "$P/delta" "$FMH/projects/gone"                      # stale link from an earlier start
 echo 7500 > "$FMH/config/startup-memory-budget"            # a file firstmate writes itself
+mkdir -p "$FMH/data"; date +%s > "$FMH/data/last-daily-check"   # daily check not due (test-firstmate-upkeep.py covers due)
 
 run --resume x
 check "alpha: building, no-mistakes, +yolo" "grep -qx -- '- alpha \[no-mistakes +yolo\] - building project; route file $P/alpha/docs/agents/route.md' '$reg'"
