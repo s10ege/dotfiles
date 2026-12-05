@@ -17,6 +17,7 @@ ln -sfn "$c/codex/rules/git-guard.rules" ~/.codex/rules/git-guard.rules
 ln -sfn ../agents/AGENTS.md           "$c/opencode/AGENTS.md"
 ln -sfn "$c/agents/AGENTS.md"         ~/.pi/agent/AGENTS.md
 ln -sfn "$c/no-mistakes/config.yaml"  ~/.no-mistakes/config.yaml
+ln -sfn "$c/agents/bin/firstmate-focus" ~/.local/bin/firstmate-focus
 ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
 
 case $(uname -s) in
