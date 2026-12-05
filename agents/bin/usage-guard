@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Claude Code and Codex: stops agent spawns at 95% of the 5-hour limit
-# (Claude: non-Opus spawns are told to go to Codex instead) and edits at 98%, and warns once
+# (Claude: non-Opus-level (not Opus or Fable) spawns are told to go to Codex instead) and edits at 98%, and warns once
 # per session when 7-day usage is ahead of an even spread over the week. Usage: usage-guard claude|codex  (hook JSON on stdin). Exit 2 blocks.
 # Claude reads ~/.claude/state/usage.json (written by statusline.sh); Codex reads the newest rollout.
 set -u
@@ -43,19 +43,27 @@ case $tool in
   *) exit 0 ;;
 esac
 
+# Where to write down progress: route's state section inside a project with route, else generic.
+cwd=$(printf %s "$input" | jq -r '.cwd // empty' 2>/dev/null); cwd=${cwd:-$PWD}
+root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+if [ -n "$root" ] && [ -f "$root/docs/agents/route.md" ]; then
+  save="Coordinator: rewrite the effort's state section (the project's .agents/state.md) now, with the continuation prompt \`Run /route in <repo> to resume <effort>.\`"
+else
+  save="Finish what is in flight, commit work to the task branch (local, no push), and write down where you stopped."
+fi
 at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null || date -r "$reset" '+%H:%M' 2>/dev/null)
 if [ "${week:-0}" -ge 95 ]; then
-  echo "route: 7-day usage ${week}%. Hard stop, no auto-resume. Commit WIP to the task branch (local, no push), write the handoff with session-handoff, stop." >&2
+  echo "route: 7-day usage ${week}%. Hard stop, no auto-resume. Commit WIP to the task branch (local, no push). $save Stop." >&2
   exit 2
 fi
-# Claude at 95-97%: a non-Opus ticket moves to Codex (separate quota); Opus waits for the reset.
+# Claude at 95-97%: a non-Opus-level ticket moves to Codex (separate quota); Opus and Fable wait for the reset.
 if [ "$h" = claude ] && [ "$spawn" = 1 ] && [ "$five" -ge 95 ] && [ "$five" -lt 98 ] &&
-  ! printf %s "$input" | jq -e '(.tool_input.model // "" | ascii_downcase | test("opus")) or (.tool_input.prompt // "" | test("model:opus"))' >/dev/null 2>&1; then
-  echo "route: 5-hour usage ${five}%. Do not spawn a Claude agent. Dispatch this non-Opus ticket to Codex instead: open a herdr tab (herdr worktree for its branch, herdr tab create) and run codex there on the ticket (tier table in the route skill). Opus tickets wait for the reset (${at:-the reset})." >&2
+  ! printf %s "$input" | jq -e '(.tool_input.model // "" | ascii_downcase | test("opus|fable")) or (.tool_input.prompt // "" | test("model:(opus|fable)"))' >/dev/null 2>&1; then
+  echo "route: 5-hour usage ${five}%. Do not spawn a Claude agent. Dispatch this non-Opus ticket to Codex instead: open a herdr tab (herdr worktree for its branch, herdr tab create) and run codex there on the ticket (tier table in the route skill). Opus and Fable tickets wait for the reset (${at:-the reset}). $save" >&2
   exit 2
 fi
 if [ "$five" -ge 98 ] || { [ "$five" -ge 95 ] && [ "$spawn" = 1 ]; }; then
-  echo "route: 5-hour usage ${five}%. Spawn nothing new. Commit WIP to the task branch (local, no push) and stop. Orchestrator: write the handoff with session-handoff, schedule the resume for ${at:-the reset}." >&2
+  echo "route: 5-hour usage ${five}%. Spawn nothing new. Commit WIP to the task branch (local, no push) and stop. $save Schedule the resume for ${at:-the reset}." >&2
   exit 2
 fi
 # Pace: warn once per session when week usage % exceeds the elapsed % of the 7 days.
