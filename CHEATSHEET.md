@@ -36,18 +36,18 @@ Planning stages route runs for you (Matt Pocock's skills); call one yourself onl
 | implement | One Sonnet agent builds a single change from its ticket | tiny and small work |
 | tdd | Test first, red-green-refactor; every implementer follows it | any feature or fix an agent builds |
 | `focus <project>` · `focus off` | firstmate: holds other projects' news in the status line while you talk about one (it also follows the project you talk about); emergencies still come through, and `focus off` lets everything through | you are deep in one project |
-| `next` · `next <project>` | firstmate: tells you the top held item, decisions first, then blockers, reviews and finished work | you are ready to switch context |
+| `next` | firstmate: tells you the top held item, decisions first, then blockers, reviews and finished work | you are ready to switch context |
 | `/quiet` · `/quiet off` | firstmate: keeps routine wake-ups out of the chat while you stay; your requests still run at once | you are chatting and want fewer interruptions |
 | `/afk` | firstmate: supervises on its own while you are away and briefs you when you return | lunch, or overnight |
 | `/calm` | firstmate: hides routine operational rows in the chat; on Claude Code it works only behind an early-access flag, off in this setup | the transcript is too busy |
 | `/lavish-url <url>` | firstmate: snapshots a web page you can mark up (`--mobile` for a phone view); each note becomes a backlog item for the project that owns the site | a site has layout or text bugs to point at |
 | Status line | Claude's status line shows 5-hour and 7-day usage, and in firstmate the focus and held items | a glance at the budget or what waits |
 | `ccusage daily` · `ccusage blocks` | Claude, Codex and Pi usage and cost by day or by 5-hour block | checking how fast the week goes |
-| Usage guard | Warns once per session when the week runs ahead of pace; at 95% of the 5-hour window no new agents start, and at 98%, or 95% of the week, edits stop too and route schedules the resume (`agents/skills/route/USAGE-GUARD.md`) | a "route:" message appears |
+| Usage guard | Warns once per session when the week runs ahead of pace; at 95% of the 5-hour window no new agents start, and at 98%, or 95% of the week, edits stop too; after a 5-hour stop route schedules the resume (`agents/skills/route/USAGE-GUARD.md`) | a "route:" message appears |
 | Codex overflow | From 95% of Claude's 5-hour window, new non-Opus tickets go to Codex workers in herdr tabs, which stop at a ready branch; Opus-level work (Opus and Fable) waits for the reset | the Claude window runs low mid-effort |
 | `notify-waiting` | Desktop alert when an agent waits for you, only while you are away | you step away from the laptop |
 
-Guards that run on their own (details: [README, Agent setup](README.md#agent-setup)):
+Guards that run on their own:
 
 | Hook | What it does | You notice it when |
 |---|---|---|

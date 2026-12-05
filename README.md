@@ -71,18 +71,7 @@ What to use when, once it is set up: [CHEATSHEET.md](CHEATSHEET.md#agents-what-t
 
 To call one of Matt's stages yourself (say `/to-spec`), link its folder into `~/.agents/skills/` and rerun `link.sh`.
 
-**Hooks.** The scripts live in `agents/bin/`, the git guard in `claude/git-guard.sh` and `codex/rules/`. `claude/settings.json` and `codex/hooks.json` wire them. Each script's header has the details; known gaps are under Global hooks below.
-
-| Hook | Runs | What it does |
-|---|---|---|
-| git guard | before a shell command | Blocks git commands that can wipe another agent's work: `add -A` or `.`, `stash`, `reset --hard`, `clean`, `checkout -- <path>`, `restore` of working files, `commit -a`, `switch --discard-changes`, `push --force` (`--force-with-lease` passes) |
-| `usage-guard` | before a spawn or edit | Warns once per session when weekly usage runs ahead of pace. From 95% of the 5-hour window, no new agents: in Claude, non-Opus tickets go to Codex and Opus-level work (Opus and Fable) waits for the reset. From 98%, or 95% of the week, no edits either. See `agents/skills/route/USAGE-GUARD.md` |
-| `emdash-guard` | before an edit, commit or `gh pr`/`gh issue` | Blocks text that adds an em dash |
-| `secret-guard` | before `git commit` | Scans the staged changes with gitleaks and blocks on a finding |
-| `format-after-edit` | after an edit | Formats the edited file with the project's own Biome, when the repo has a Biome config |
-| `check-before-finish` | when the agent stops | Runs the `check:` command from the project's route file when there are changes, and sends the agent back on failure |
-| `notify-waiting` | when the agent waits for you | Desktop notification, only when you are away |
-| `firstmate-session-end` | when a session ends | In firstmate workers only: logs how much the session struggled, so firstmate can pick sessions for `retro` |
+**Hooks.** The scripts live in `agents/bin/`, the git guard in `claude/git-guard.sh` and `codex/rules/`; `claude/settings.json` and `codex/hooks.json` wire them. What each does: [CHEATSHEET, While agents work](CHEATSHEET.md#while-agents-work); known gaps are under Global hooks below.
 
 herdr's state hook (from `just integrations`) shows each agent in herdr's sidebar. Codex also runs `gh-axi` and `chrome-devtools-axi` at session start for GitHub and browser context; this repo does not install them.
 

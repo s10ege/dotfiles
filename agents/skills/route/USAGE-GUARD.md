@@ -11,5 +11,3 @@ From the first block:
 1. In-flight agents finish their tickets; at 98% they commit their work as it stands to their own task branch (local, no push).
 2. The coordinator rewrites the effort's state section right away, while edits still work, and keeps it current: each ticket done, in flight or not started, branches, worktrees, PR links, next action, and the continuation prompt `Run /route in <repo> to resume <effort>.`
 3. When nothing more can run, it schedules that prompt for the reset time: Claude Code uses `CronCreate`; Codex has no scheduler, so the prompt in the state section is the resume. After a 7-day stop, nothing is scheduled.
-
-For project work the state section replaces the session-handoff file the hook's message names.

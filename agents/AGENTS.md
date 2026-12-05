@@ -33,7 +33,7 @@ Every real choice falls in one group:
 
 - **Ask**: user-visible behaviour or scope the request leaves open, anything risky, anything in an owner-only area. Research it first and bring a recommendation with the rejected alternatives, so "yes" accepts it.
 - **Log**: every other real choice. Make it, then record the choice, its reason and the rejected alternative where the user reads it (route's decision log, or your report).
-- **Never asked**: style that follows the existing code or the formatter.
+- **Never asked**: style that follows the existing code or the formatter. Anything user-visible belongs to Ask or Log.
 
 ## Pipeline
 

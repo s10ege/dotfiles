@@ -6,6 +6,7 @@ Biome is a stub script in node_modules/.bin that records its arguments.
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -76,6 +77,19 @@ with tempfile.TemporaryDirectory() as tmp:
 
     res = hook(CHECK, {'cwd': str(r), 'stop_hook_active': True})
     assert res.returncode == 0 and res.stdout == '', 'loop guard'
+
+    # No GNU timeout on PATH (macOS): the check still runs, so only a real failure blocks.
+    bare = base / 'bare-bin'
+    bare.mkdir()
+    for tool in ('bash', 'cat', 'git', 'jq', 'sed', 'head', 'tail'):
+        (bare / tool).symlink_to(shutil.which(tool))
+    def hook_bare(payload):
+        return subprocess.run([str(CHECK)], input=json.dumps(payload), text=True, capture_output=True,
+                              env=dict(os.environ, PATH=str(bare)))
+    res = hook_bare({'cwd': str(with_route('mac-pass', 'check: true'))})
+    assert res.returncode == 0 and res.stdout == '', res
+    out = json.loads(hook_bare({'cwd': str(r)}).stdout)
+    assert 'BOOM' in out['reason'], out
 
     r = with_route('nocheck', 'delivery: local')
     assert hook(CHECK, {'cwd': str(r)}).stdout == ''

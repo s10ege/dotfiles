@@ -12,7 +12,7 @@ Route outranks every other skill. Matt Pocock's stage skills decide how each sta
 - **Effort**: one goal moving through the pipeline. Its **effort issue** is the spec or map issue it hangs off; tiny and small work use its ticket or PR.
 - **Gate**: a stop for the user. The **spec gate**: approving the spec and its ticket breakdown authorizes the whole fan-out. The **merge gate**: an outer merge on a live project.
 - **Inner merge**: a ticket branch into the integration branch. **Outer merge**: into main.
-- **Change** or **exploration report**: the two task shapes. A change ends in commits on a branch; an exploration report ends in a notes file, never a branch or PR.
+- **Change** or **exploration report**: the two task shapes. A change ends in commits on a branch; an exploration report ends in a notes file, never a PR.
 - **Scout**: a Fable agent writing an exploration report on better approaches. The word is reserved for Fable.
 - **Decision queue**: Ask decisions parked as keyed `needs-decision` comments on the effort issue while unblocked tickets continue.
 - **Decision log**: one comment on the effort issue listing every Log decision; the user reads it after merge.
@@ -72,7 +72,7 @@ Claude Code subagents take `model` and `effort`; Codex takes `-m <model> -c mode
 
 ### Review and merging
 
-- Before every outer merge: Matt's code-review (Opus), a second opinion, and a Fable review when risky. Where the repo has a `no-mistakes` remote, push through no-mistakes with its review on; that review is the second opinion. Elsewhere the second opinion is Codex (`codex review --base <base> -c model="<Codex model>" -c model_reasoning_effort="high"`), run in parallel with code-review. One fresh implementer fixes the accepted findings; a finding the coordinator rejects becomes a Log decision.
+- Before every outer merge: Matt's code-review (Opus), a second opinion, and a Fable review when risky. Where the repo has a `no-mistakes` remote, push through no-mistakes with its review on; that review is the second opinion. Elsewhere the second opinion is Codex (`codex review --base <base> -c model="<Codex model>" -c model_reasoning_effort="high"`), run in parallel with code-review. When there is a PR, post the Codex and Fable reviews on it as comments next to code-review's reports (implement-spec step 8), so every review is visible at the merge gate; the no-mistakes review is already on its PR. One fresh implementer fixes the accepted findings; a finding the coordinator rejects becomes a Log decision.
 - Only Opus or Fable agents merge, inner and outer. A Sonnet, Haiku or Codex agent that reaches a merge asks the user.
 - The outer merge waits for the `check:` command, CI and the reviews to pass. Then a building project merges it and reports; a live project stops at the merge gate with the PR's full URL. Delivery follows the route file.
 
@@ -100,7 +100,7 @@ Deviate with a one-line reason in the decision log.
   - **Huge or foggy** (more than one session holds): wayfinder until its destination is clear, then as large.
   - **Incoming issues or PRs**: triage.
 - Run every frontier ticket at once; tickets that change the same files run one after another.
-- Hand agents context pointers (spec, ticket, notes) in place of pasted text. Notes and reports go to `~/.cache/route/<repo>/<effort>/`, outside every worktree, linked from the state section.
+- Hand agents context pointers (spec, ticket, notes) in place of pasted text. Notes and reports go to `~/.cache/route/<repo>/<effort>/`, outside every worktree, linked from the state section. Wayfinder research findings go on a pushed `research/<name>` branch with no PR, linked from the ticket, so they outlive the session and every machine can read them.
 - Retry a failed ticket once on the same model, with the failure in the brief, before escalating.
 - Check the decision queue for answers whenever a ticket finishes.
 
@@ -133,7 +133,7 @@ Files live under `~/.agents/src/mattpocock-skills/skills/`, a path every agent t
 | to-spec, to-tickets: apply `ready-for-agent` | Also a `model:` label on every ticket. |
 | wayfinder: `wayfinder:` labels are the only labels its tickets carry | `model:` labels go on to-tickets tickets only. |
 | wayfinder step 2: no fog, ask the user how to proceed | Continue as small or large work. |
-| wayfinder step 5: research findings on a pushed `research/<name>` branch | Each research ticket is a Sonnet exploration report in the notes directory; no branch. |
+| wayfinder step 5: research findings on a pushed `research/<name>` branch, no PR | Each research ticket is a Sonnet exploration report committed on that branch, not in the notes directory. |
 | implement: run code-review after committing | The implementer stops after committing; the Opus review before the outer merge is the review. |
 | implement-spec step 5: a merger subagent | The merger is Opus, or Fable after escalation. |
 | implement-spec step 7: code-review, then one implementer fixes | Add the second opinion (no-mistakes review, or Codex where the repo has no `no-mistakes` remote) and, when risky, a Fable review. |

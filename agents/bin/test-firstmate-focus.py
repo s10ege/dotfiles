@@ -65,26 +65,24 @@ with tempfile.TemporaryDirectory() as t:
     run(env, 'hold', 'gamma', 'decision', 'second question')
     line = 'focus alpha · waiting: gamma 2 decisions 1 blocked, beta 1 review 2 done'
     assert run(env, 'line').stdout.strip() == line, run(env, 'line').stdout
-    shown = run(env, 'show').stdout.splitlines()
-    assert shown[0] == 'focus: alpha' and len(shown) == 7, shown
-    assert shown[5] == 'beta done: beta fix merged https://example.com/pr/1', shown
 
     # The status line shows the same text in the firstmate session only.
     assert f'⚓ {line}' in statusline(env)
     assert '⚓' not in statusline({**env, 'FM_TASK_ID': 'w1'})
     assert '⚓' not in statusline({k: v for k, v in env.items() if k != 'FM_HOME'})
 
-    # Walk order: decisions, blockers, reviews, finished work, oldest first; a project filter.
-    assert run(env, 'next', 'beta').stdout.strip() == 'beta review: PR https://example.com/pr/2 waits for merge'
-    walked = [run(env, 'next').stdout.strip() for _ in range(5)]
+    # Walk order: decisions, blockers, reviews, finished work, oldest first.
+    assert run(env, 'next', 'beta').returncode == 2
+    walked = [run(env, 'next').stdout.strip() for _ in range(6)]
     assert walked == [
         'gamma decision: pick a database',
         'gamma decision: second question',
         'gamma blocked: deploy key missing',
+        'beta review: PR https://example.com/pr/2 waits for merge',
         'beta done: beta fix merged https://example.com/pr/1',
         'beta done: tab here and a newline stay one item',
     ], walked
-    assert run(env, 'next', 'gamma').stdout.strip() == 'nothing waits for gamma'
+    assert run(env, 'next').stdout.strip() == 'nothing waits'
     assert run(env, 'line').stdout.strip() == 'focus alpha'
 
     run(env, 'clear')

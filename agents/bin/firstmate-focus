@@ -5,10 +5,9 @@
 #   set <project>                 focus on a registered project
 #   clear                         no focus: every project's news shows as it arrives
 #   hold <project> <kind> <text>  hold one item; kind is decision, blocked, review or done
-#   next [<project>]              print and remove the most important item: decisions, then
+#   next                          print and remove the most important item: decisions, then
 #                                 blockers, reviews, finished work, oldest first within each
-#   show                          the focus, then every held item in walk order
-#   line                          status-line text ("focus a · waiting: b 1 decision, c 2 done"),
+#   line                         status-line text ("focus a · waiting: b 1 decision, c 2 done"),
 #                                 empty when nothing is focused or held
 set -euo pipefail
 FM_HOME=${FM_HOME:-$HOME/.local/state/firstmate}
@@ -41,14 +40,11 @@ case ${1:-} in
     printf '%s\t%s\t%s\n' "$p" "$k" "$(printf '%s' "$*" | tr '\t\n' '  ')" >> "$Q"
     ;;
   next)
-    n=$(walk | awk -F'\t' -v p="${2:-}" '!n && (p == "" || $2 == p) { n = $1; print n }')
-    if [ -z "$n" ]; then echo "nothing waits${2:+ for $2}"; exit 0; fi
+    [ $# -eq 1 ] || usage
+    n=$(walk | awk -F'\t' 'NR == 1 { print $1 }')
+    if [ -z "$n" ]; then echo "nothing waits"; exit 0; fi
     awk -F'\t' -v n="$n" 'NR == n { print $1 " " $2 ": " $3 }' "$Q"
     awk -v n="$n" 'NR != n' "$Q" > "$Q.tmp" && mv "$Q.tmp" "$Q"
-    ;;
-  show)
-    echo "focus: $(cat "$F" 2>/dev/null || echo none)"
-    walk | awk -F'\t' '{ print $2 " " $3 ": " $4 }'
     ;;
   line)
     w=$(walk | awk -F'\t' '

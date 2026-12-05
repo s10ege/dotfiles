@@ -11,7 +11,8 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
 H=$t/home; P=$H/Projects; FMH=$H/.local/state/firstmate; reg=$FMH/data/projects.md
-mkdir -p "$P" "$t/bin"; ln -s "$repo" "$H/.config"
+mkdir -p "$P" "$t/bin" "$H/.config"
+ln -s "$repo/agents" "$H/.config/agents"; ln -s "$repo/firstmate" "$H/.config/firstmate"
 # stub claude records cwd, FM_HOME and args; FM_FLEET_PRUNE goes to its own file
 printf '#!/bin/sh\nprintf "cwd=%%s\\nFM_HOME=%%s\\nargs=%%s\\n" "$PWD" "$FM_HOME" "$*" > "%s/claude.out"\nprintf "%%s\\n" "${FM_FLEET_PRUNE-unset}" > "%s/prune.out"\n' "$t" "$t" > "$t/bin/claude"
 chmod +x "$t/bin/claude"
@@ -23,20 +24,23 @@ mkrepo() { # mkrepo <dir> [route file content]
   git -C "$1" add -A; git -C "$1" commit -q --allow-empty -m init
 }
 
-# --- install step: bootstrap's clone line (URL rewritten to a local fixture) and link.sh
+# --- install step: bootstrap's clone lines (URLs rewritten to a local fixture) and link.sh
 git init -q --bare "$t/fm.git"; mkrepo "$t/fm-src"; git -C "$t/fm-src" push -q "$t/fm.git" main 2>/dev/null
+skills=$H/.agents/src/mattpocock-skills
 clone=$(grep 'git clone' "$repo/bootstrap.sh")
-clone() { HOME=$H GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$t/fm.git.insteadOf" \
-  GIT_CONFIG_VALUE_0=https://github.com/kunchenguid/firstmate bash -c "$clone" >/dev/null 2>&1; }
+clone() { HOME=$H GIT_ALLOW_PROTOCOL=file GIT_CONFIG_COUNT=2 \
+  GIT_CONFIG_KEY_0="url.$t/fm.git.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/kunchenguid/firstmate \
+  GIT_CONFIG_KEY_1="url.$t/fm.git.insteadOf" GIT_CONFIG_VALUE_1=https://github.com/mattpocock/skills \
+  bash -c "$clone" >/dev/null 2>&1; }
 clone
-check "bootstrap clones firstmate when missing" "[ -d '$P/firstmate/.git' ]"
-touch "$P/firstmate/marker"; clone
-check "bootstrap leaves an existing clone alone" "[ -f '$P/firstmate/marker' ]"
-rm "$P/firstmate/marker"
-before=$(git -C "$repo" status --porcelain)
+check "bootstrap clones firstmate and Matt's skills when missing" "[ -d '$P/firstmate/.git' ] && [ -d '$skills/.git' ]"
+touch "$P/firstmate/marker" "$skills/marker"; clone
+check "bootstrap leaves existing clones alone" "[ -f '$P/firstmate/marker' ] && [ -f '$skills/marker' ]"
+rm "$P/firstmate/marker" "$skills/marker"
+before=$(git -C "$repo" status --porcelain --ignored)
 HOME=$H bash "$repo/link.sh" >/dev/null
 check "link.sh links the launcher" "[ \"\$(readlink '$H/.local/bin/firstmate')\" = '$repo/agents/bin/firstmate' ]"
-check "link.sh leaves the repo unchanged" "[ \"\$(git -C '$repo' status --porcelain)\" = \"\$before\" ]"
+check "link.sh leaves the repo unchanged" "[ \"\$(git -C '$repo' status --porcelain --ignored)\" = \"\$before\" ]"
 
 # --- discovery fixtures
 mkrepo "$P/alpha" $'# Route\n\nposture: building\ndelivery: pr\nno-mistakes: yes\nowner-only: none\ncheck: npm test\nmodels: none'
