@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Helper for firstmate's suggestion and STATUS upkeep (see the end of firstmate/data/captain.md).
+# State lives in the scratch home $FM_HOME/data. Keep it bash 3.2 compatible (macOS).
+#   daily-due          exit 0 ("due") when the last daily check is over 24 hours old or absent
+#   daily-done         record the daily check as done now
+#   status             one line per registered project: name posture STATUS.md-lines ok|OVER
+#   room <dir|o/r>     ensure the `suggestion` label exists; exit 0 ("room N") while under 3 open
+#   session <id> <n>   log an ended worker session with n struggle signals (retries, escalations,
+#                      blocked steps, failed checks)
+#   retro-pick         once 5 sessions are logged, print the most struggling id (exit 0) and
+#                      reset the log; exit 1 when none or when no session struggled
+set -euo pipefail
+FM_HOME=${FM_HOME:-$HOME/.local/state/firstmate}
+D=$FM_HOME/data
+mkdir -p "$D"
+now=${FM_NOW:-$(date +%s)}
+
+case ${1:-} in
+  daily-due)
+    last=$(cat "$D/last-daily-check" 2>/dev/null || echo 0)
+    if [ $((now - last)) -gt 86400 ]; then echo due; else echo "not due"; exit 1; fi ;;
+  daily-done) echo "$now" > "$D/last-daily-check" ;;
+  status)
+    for l in "$FM_HOME"/projects/*; do
+      [ -f "$l/STATUS.md" ] || continue
+      p=$(awk '$1 == "posture:" { print $2; exit }' "$l/docs/agents/route.md" 2>/dev/null)
+      [ "$p" = building ] || p=live
+      n=$(wc -l < "$l/STATUS.md" | tr -d ' ')
+      printf '%s %s %s %s\n' "${l##*/}" "$p" "$n" "$([ "$n" -gt 150 ] && echo OVER || echo ok)"
+    done ;;
+  room)
+    t=${2:?dir or owner/repo}
+    if [ -d "$t" ]; then t=$(cd "$t" && gh repo view --json nameWithOwner -q .nameWithOwner); fi
+    gh label list -R "$t" --limit 200 --json name -q '.[].name' | grep -qx suggestion ||
+      gh label create suggestion -R "$t" --description 'Proposed edit to agent setup, never applied by an agent' >/dev/null
+    n=$(gh issue list -R "$t" -l suggestion -s open --json number -q length)
+    if [ "$n" -lt 3 ]; then echo "room $n"; else echo "full $n"; exit 1; fi ;;
+  session) printf '%s %s\n' "${2:?id}" "${3:?struggle count}" >> "$D/retro-sessions.log" ;;
+  retro-pick)
+    f=$D/retro-sessions.log
+    [ -f "$f" ] && [ "$(wc -l < "$f")" -ge 5 ] || exit 1
+    pick=$(sort -k2,2nr "$f" | awk 'NR == 1 && $2 > 0 { print $1 }')
+    : > "$f"
+    [ -n "$pick" ] || exit 1
+    echo "$pick" ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
+esac

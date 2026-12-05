@@ -18,6 +18,7 @@ ln -sfn ../agents/AGENTS.md           "$c/opencode/AGENTS.md"
 ln -sfn "$c/agents/AGENTS.md"         ~/.pi/agent/AGENTS.md
 ln -sfn "$c/no-mistakes/config.yaml"  ~/.no-mistakes/config.yaml
 ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
+ln -sfn "$c/agents/bin/firstmate-upkeep" ~/.local/bin/firstmate-upkeep
 
 case $(uname -s) in
   Linux)
