@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run: python3 agents/skills/git/test.py
-Executes literal hook/rules checks and the written skill protocol, not live agent discovery.
+Executes the written skill protocol, not live agent discovery; the hook and rules
+table is claude/test_git_guard.py.
 All Git operations and linker checks use a temporary HOME, repo and bare remote.
 """
 import json
@@ -11,9 +12,6 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
-GUARD = ROOT / 'claude/git-guard.sh'
-RULES = ROOT / 'codex/rules/git-guard.rules'
-CODEX = shutil.which('codex')
 GITLEAKS = shutil.which('gitleaks')
 
 
@@ -37,56 +35,6 @@ with tempfile.TemporaryDirectory(prefix='.git-skill-test-', dir=ROOT) as tmp:
                 'GIT_CONFIG_COUNT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'):
             del env[key]
 
-    denies = [
-        'git add -A', 'git add .', 'git add --all', 'git add -- .',
-        'git add ./', 'git add -A.txt', 'git add -vA own.txt', 'git add own.txt .',
-        'git stash', 'git stash list', 'git reset --hard',
-        'git reset HEAD --hard', 'git checkout -- .', 'git checkout .',
-        'git co -- .', 'git clean -fd',
-        'git -C /tmp add -A', 'git -C/tmp add .', 'git -C "" add -A',
-        'git --git-dir=/tmp/repo reset --hard',
-        'git --work-tree /tmp -c color.ui=false checkout -- .',
-        'git -C "directory with (parentheses)" clean -fd',
-        'git --no-pager --literal-pathspecs add -A',
-        'env GIT_CONFIG_GLOBAL=/dev/null git clean -fd',
-        '/usr/bin/git stash pop', 'true && git add -A',
-        'git status; git clean -fd', 'git status\ngit add .',
-        'bash -c "git reset --hard"', 'echo $(git clean -fd)',
-        'git add "weird;name" .',
-    ]
-    allows = [
-        'git status --porcelain=v1 -z', 'git add own.txt',
-        'git add -- "path with spaces"', 'git add -- -A.txt',
-        'git apply --cached --check patch', 'git apply --cached patch',
-        'git diff --cached --binary', 'git checkout -b task --',
-        'git checkout -- own.txt', 'git reset --soft HEAD~1',
-        'git -C /tmp status', 'git -c color.ui=false add own.txt',
-        'git --git-dir /tmp/repo --work-tree=/tmp diff',
-        'git log -10 --format=%s', 'git push no-mistakes',
-        'echo harmless',
-    ]
-    for command in denies + allows:
-        result = run(['bash', str(GUARD)], base, env, False,
-                     json.dumps({'tool_input': {'command': command}}))
-        assert result.returncode == (2 if command in denies else 0), (command, result)
-    assert run(['bash', str(GUARD)], base, env, False, '{broken').returncode == 2
-
-    if CODEX:
-        for args, denied in [
-            (['git', 'add', '-A'], True), (['git', 'add', '.'], True),
-            (['git', 'add', '--all'], True), (['git', 'add', '--', '.'], True),
-            (['git', 'stash', 'list'], True), (['git', 'reset', '--hard'], True),
-            (['git', 'checkout', '--', '.'], True), (['git', 'clean', '-fd'], True),
-            (['git', 'add', 'own.txt'], False),
-            (['git', 'apply', '--cached', 'patch'], False),
-            (['git', '-C', '/tmp', 'status'], False),
-        ]:
-            result = run([CODEX, 'execpolicy', 'check', '--rules', str(RULES), *args], base, env)
-            decision = json.loads(result.stdout).get('decision')
-            assert (decision == 'forbidden') == denied, (args, result.stdout)
-    else:
-        print('NOT VERIFIED: Codex execpolicy CLI unavailable')
-
     # Real linker in a fake home; existing default.rules must remain untouched.
     repo = base / '.config'
     for directory in ('agents/skills/git/agents', 'claude', 'codex/rules', 'opencode'):
@@ -104,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='.git-skill-test-', dir=ROOT) as tmp:
     assert (base / '.codex/skills/git').resolve() == repo / 'agents/skills/git'
     assert (base / '.claude/skills/git').resolve() == repo / 'agents/skills/git'
     settings = json.loads((base / '.claude/settings.json').read_text())
-    assert settings['attribution'] is False
+    assert settings['attribution']['commit'] == settings['attribution']['pr'] == ''
     hook = settings['hooks']['PreToolUse'][0]
     assert hook['matcher'] == 'Bash'
     command = hook['hooks'][0]['command']
@@ -183,4 +131,4 @@ with tempfile.TemporaryDirectory(prefix='.git-skill-test-', dir=ROOT) as tmp:
     else:
         print('NOT VERIFIED: real gitleaks hit; unavailable scanner stopped commit')
 
-print('PASS: hook deny/allow table, Codex prefixes, isolated linking, foreign index refusal, exact own hunk, staged secret gate and local bare-remote delivery')
+print('PASS: isolated linking, foreign index refusal, exact own hunk, staged secret gate and local bare-remote delivery')

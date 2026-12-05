@@ -1,10 +1,23 @@
 # Loaded alongside machine-owned default.rules; never replace its approvals.
-# Literal prefixes only: global Git flags and reordered arguments are a known gap.
 # https://developers.openai.com/codex/rules/ (outside-sandbox policy, not a shell guard).
+# Known gaps: rules match literal leading tokens and the strictest match wins, so these
+# stay open here (claude/git-guard.sh blocks them; claude/test_git_guard.py has examples):
+# - anything before the subcommand: git -C dir ..., env VAR=x git ..., /usr/bin/git ...
+# - flags after other arguments: git commit -m msg -a, git push origin main --force,
+#   git switch main -f, git reset HEAD --hard, git add own.txt .
+# - other short-option clusters: git commit -qam, git add -vA, git push -uf
+# - git restore <path> and git restore --source <tree> <path>: such rules would also
+#   forbid the allowed --staged forms
+# - git checkout <branch> -- <path>: the branch is not a literal token
+# - shell scripts Codex does not split into commands (substitutions, variables, redirects)
 prefix_rule(pattern=["git", "add", ["-A", "--all", ".", "./"]], decision="forbidden", justification="Use the git skill and git apply --cached for your exact patch")
 prefix_rule(pattern=["git", "add", "--", [".", "./"]], decision="forbidden", justification="Stage only your own exact patch")
 prefix_rule(pattern=["git", "stash"], decision="forbidden", justification="Preserve other agents' work, including stash list")
 prefix_rule(pattern=["git", "reset", "--hard"], decision="forbidden", justification="Preserve other agents' work")
-prefix_rule(pattern=["git", "checkout", "--", [".", "./"]], decision="forbidden", justification="Preserve other agents' work")
-prefix_rule(pattern=["git", "co", "--", [".", "./"]], decision="forbidden", justification="Preserve other agents' work")
+prefix_rule(pattern=["git", ["checkout", "co"], ["--", ".", "./"]], decision="forbidden", justification="Preserve other agents' work")
 prefix_rule(pattern=["git", "clean"], decision="forbidden", justification="Preserve other agents' untracked work")
+prefix_rule(pattern=["git", ["commit", "ci"], ["-a", "-am", "--all"]], decision="forbidden", justification="Use the git skill and git apply --cached for your exact patch")
+prefix_rule(pattern=["git", "restore", ["--", ".", "./", "-W", "--worktree", "-SW", "-WS"]], decision="forbidden", justification="Preserve other agents' work; git restore --staged <path> stays allowed")
+prefix_rule(pattern=["git", "restore", ["--staged", "-S"], ["-W", "--worktree"]], decision="forbidden", justification="Preserve other agents' work; git restore --staged <path> stays allowed")
+prefix_rule(pattern=["git", "switch", ["--discard-changes", "--force", "-f"]], decision="forbidden", justification="Preserve other agents' work")
+prefix_rule(pattern=["git", "push", ["--force", "-f"]], decision="forbidden", justification="Use git push --force-with-lease")
