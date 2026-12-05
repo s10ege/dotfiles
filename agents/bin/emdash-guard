@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# PreToolUse hook for Claude Code and Codex: refuses text that ADDS an em dash (U+2014).
+# Counts new minus old, so editing near an existing dash passes. Exit 2 blocks.
+# Covers Edit, MultiEdit, Write, Codex apply_patch, and Bash commands that write a commit
+# message or a gh pr/issue body, including files given by -F/--file/--body-file.
+# Not covered: stdin bodies, file edits made by shell.
+set -u
+in=$(cat)
+d=$(printf '\xe2\x80\x94')
+count() { grep -oF "$d" | wc -l | tr -d ' '; }
+tool=$(jq -r '.tool_name // empty' <<<"$in")
+new=0; old=0
+case $tool in
+  Edit)      new=$(jq -r '.tool_input.new_string // ""' <<<"$in" | count)
+             old=$(jq -r '.tool_input.old_string // ""' <<<"$in" | count) ;;
+  MultiEdit) new=$(jq -r '.tool_input.edits[]?.new_string' <<<"$in" | count)
+             old=$(jq -r '.tool_input.edits[]?.old_string' <<<"$in" | count) ;;
+  Write)     new=$(jq -r '.tool_input.content // ""' <<<"$in" | count)
+             f=$(jq -r '.tool_input.file_path // empty' <<<"$in")
+             [ -f "$f" ] && old=$(count <"$f") ;;
+  apply_patch) p=$(jq -r '.tool_input.command // ""' <<<"$in")
+             new=$(grep -E '^\+' <<<"$p" | count); old=$(grep -E '^-' <<<"$p" | count) ;;
+  Bash)      c=$(jq -r '.tool_input.command // ""' <<<"$in")
+             if grep -Eq '\bgit\b.*\bcommit\b|\bgh +(pr|issue)\b' <<<"$c"; then
+               new=$(count <<<"$c")
+               cwd=$(jq -r '.cwd // empty' <<<"$in"); [ -z "$cwd" ] || cd "$cwd" || exit 2
+               # Files read as message or body: -F f, --file f, --body-file f (or =f); stdin (-) is skipped.
+               while IFS= read -r f; do
+                 f=${f#[\"\']}; f=${f%[\"\']}
+                 [ "$f" != - ] && [ -f "$f" ] && new=$((new + $(count <"$f")))
+               done < <(grep -oE -- "(^|[[:space:]])(-F|--file|--body-file)(=|[[:space:]]+)(\"[^\"]+\"|'[^']+'|[^[:space:]]+)" <<<"$c" |
+                        sed -E 's/^[[:space:]]*(-F|--file|--body-file)(=|[[:space:]]+)//')
+             fi ;;
+esac
+if [ "$new" -gt "$old" ]; then
+  echo "Blocked: the new text adds an em dash (U+2014). Use a plain '-' instead." >&2
+  exit 2
+fi
+exit 0
