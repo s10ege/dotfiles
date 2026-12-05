@@ -63,18 +63,13 @@ just nm-init        # no-mistakes gate in every repo with an origin
 
 What to use when, once it is set up: [CHEATSHEET.md](CHEATSHEET.md#agents-what-to-use-when).
 
-`bootstrap.sh` does most of it on both laptops: it clones firstmate, and `link.sh` wires the global rules, hooks and repo skills into Claude and Codex. Then, once per laptop:
+`bootstrap.sh` does most of it on both laptops: it clones firstmate and Matt Pocock's skills (`route` and `/project-setup` read their stage files by path), and `link.sh` wires the global rules, hooks and repo skills into Claude and Codex. Then, once per laptop:
 
 1. Log in to `claude` and `codex`, and run `gh auth login`. route and firstmate work through GitHub issues and PRs.
-2. Clone Matt Pocock's skills. `route` and `/project-setup` read their stage files by path:
+2. Open Codex and trust the hooks in `/hooks`. Codex skips them until then.
+3. Run `firstmate` once. It checks its own tools and offers to install what is missing.
 
-   ```bash
-   git clone https://github.com/mattpocock/skills ~/.agents/src/mattpocock-skills
-   ```
-
-   To call a stage yourself (say `/to-spec`), link its folder into `~/.agents/skills/` and rerun `link.sh`.
-3. Open Codex and trust the hooks in `/hooks`. Codex skips them until then.
-4. Run `firstmate` once. It checks its own tools and offers to install what is missing.
+To call one of Matt's stages yourself (say `/to-spec`), link its folder into `~/.agents/skills/` and rerun `link.sh`.
 
 **Hooks.** The scripts live in `agents/bin/`, the git guard in `claude/git-guard.sh` and `codex/rules/`. `claude/settings.json` and `codex/hooks.json` wire them. Each script's header has the details; known gaps are under Global hooks below.
 
