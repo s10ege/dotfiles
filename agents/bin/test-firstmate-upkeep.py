@@ -2,6 +2,7 @@
 """Run: python3 agents/bin/test-firstmate-upkeep.py
 Runs firstmate-upkeep against a scratch FM_HOME and a stub gh on PATH.
 """
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -69,4 +70,40 @@ with tempfile.TemporaryDirectory() as t:
         run(env, 'session', f'q{i}', '0')
     assert run(env, 'retro-pick').returncode == 1  # nobody struggled
     assert (home / 'data/retro-sessions.log').read_text() == ''
+    # session upsert: same id keeps one line with the latest count
+    run(env, 'session', 'u1', '1'); run(env, 'session', 'u1', '4')
+    log = home / 'data/retro-sessions.log'
+    assert log.read_text().splitlines().count('u1 4') == 1 and 'u1 1' not in log.read_text()
+
+    # session-end hook: silent without FM_TASK_ID, counts errors with it
+    END = SCRIPT.parent / 'firstmate-session-end'
+    tr = t / 'tr.jsonl'
+    tr.write_text('{"is_error": true}\n{"is_error":false}\n{"is_error":true}\n')
+
+    def hook(e):
+        return subprocess.run([str(END)], input=json.dumps({'transcript_path': str(tr)}),
+                              env=e, text=True, capture_output=True)
+    before = log.read_text()
+    assert hook(env).returncode == 0 and log.read_text() == before
+    assert hook({**env, 'FM_TASK_ID': 'w9'}).returncode == 0 and 'w9 2' in log.read_text().splitlines()
+    hook({**env, 'FM_TASK_ID': 'w9'})
+    assert log.read_text().count('w9 ') == 1
+
+    # launcher: appends the system prompt only when the daily check is due
+    h = t / 'h'
+    (h / '.config/agents').mkdir(parents=True)
+    (h / '.config/agents/bin').symlink_to(SCRIPT.parent)
+    (h / '.config/firstmate/data').mkdir(parents=True)
+    (h / 'Projects/firstmate').mkdir(parents=True)
+    (t / 'bin/claude').write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$@"\n')
+    (t / 'bin/claude').chmod(0o755)
+    lenv = {**env, 'HOME': str(h), 'FM_HOME': str(h / '.local/state/firstmate'), 'FM_NOW': '500000'}
+
+    def launch():
+        return subprocess.run([str(SCRIPT.parent / 'firstmate'), 'x'], env=lenv, text=True, capture_output=True)
+    r = launch()
+    assert '--append-system-prompt' in r.stdout and 'daily check is due' in r.stdout and r.stdout.endswith('x\n'), r
+    run(lenv, 'daily-done')
+    r = launch()
+    assert '--append-system-prompt' not in r.stdout and 'x' in r.stdout, r
 print('ok')

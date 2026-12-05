@@ -5,7 +5,7 @@
 #   daily-done         record the daily check as done now
 #   status             one line per registered project: name posture STATUS.md-lines ok|OVER
 #   room <dir|o/r>     ensure the `suggestion` label exists; exit 0 ("room N") while under 3 open
-#   session <id> <n>   log an ended worker session with n struggle signals (retries, escalations,
+#   session <id> <n>   log (or update) an ended worker session with n struggle signals (retries, escalations,
 #                      blocked steps, failed checks)
 #   retro-pick         once 5 sessions are logged, print the most struggling id (exit 0) and
 #                      reset the log; exit 1 when none or when no session struggled
@@ -35,7 +35,10 @@ case ${1:-} in
       gh label create suggestion -R "$t" --description 'Proposed edit to agent setup, never applied by an agent' >/dev/null
     n=$(gh issue list -R "$t" -l suggestion -s open --json number -q length)
     if [ "$n" -lt 3 ]; then echo "room $n"; else echo "full $n"; exit 1; fi ;;
-  session) printf '%s %s\n' "${2:?id}" "${3:?struggle count}" >> "$D/retro-sessions.log" ;;
+  session)  # upsert by id, so a Stop hook that fires every turn keeps the latest count
+    f=$D/retro-sessions.log; touch "$f"
+    { grep -v "^${2:?id} " "$f" || true; printf '%s %s\n' "$2" "${3:?struggle count}"; } > "$f.new"
+    mv "$f.new" "$f" ;;
   retro-pick)
     f=$D/retro-sessions.log
     [ -f "$f" ] && [ "$(wc -l < "$f")" -ge 5 ] || exit 1

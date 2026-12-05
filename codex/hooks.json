@@ -50,6 +50,11 @@
             "type": "command",
             "command": "$HOME/.config/agents/bin/check-before-finish",
             "timeout": 660
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.config/agents/bin/firstmate-session-end",
+            "timeout": 10
           }
         ]
       }

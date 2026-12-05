@@ -35,5 +35,11 @@ for l in "$FM_HOME"/projects/*; do
   if [ -L "$l" ] && [ ! -f "$l/docs/agents/route.md" ]; then rm "$l"; fi
 done
 
+# Daily check: tell the session when it is due, so it does not rely on remembering.
+note=()
+if "$HOME/.config/agents/bin/firstmate-upkeep" daily-due >/dev/null; then
+  note=(--append-system-prompt "The daily check is due: run it now as the 'Suggestions and status upkeep' section of data/captain.md describes.")
+fi
+
 cd "$HOME/Projects/firstmate"
-exec claude --dangerously-skip-permissions "$@"
+exec claude --dangerously-skip-permissions ${note[@]+"${note[@]}"} "$@"

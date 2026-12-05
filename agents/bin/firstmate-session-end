@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SessionEnd hook (Claude Code) and Stop hook (Codex), hook JSON on stdin. Does nothing unless
+# firstmate set FM_TASK_ID (a worker session). Logs the session with a struggle count: tool
+# errors and non-zero exits in the transcript. The log upserts by task id, so a Stop hook that
+# fires every turn leaves the latest count.
+[ -n "${FM_TASK_ID:-}" ] || exit 0
+t=$(jq -r '.transcript_path // empty' 2>/dev/null)
+n=0
+[ -f "$t" ] && n=$(grep -aEc '"is_error": ?true|"exit_code": ?[1-9]|Process exited with code [1-9]' "$t")
+"$(dirname "$0")/firstmate-upkeep" session "$FM_TASK_ID" "${n:-0}" || true
+exit 0
