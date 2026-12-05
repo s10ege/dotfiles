@@ -77,7 +77,7 @@ herdr's state hook (from `just integrations`) shows each agent in herdr's sideba
 
 **Updates.** Matt's skills and firstmate stay plain upstream clones that update themselves: Omarchy runs `update-agent-skills` after every system update, and on the Mac `/dotfiles-sync apply` runs it. A desktop notification says when a stage `route` uses has changed (see Skill updates below). A running firstmate picks up new code with `/updatefirstmate`.
 
-**firstmate.** The code is the upstream clone in `~/Projects/firstmate`; never edit it. Its settings are `firstmate/` here. Its working home, `~/.local/state/firstmate`, is scratch that the `firstmate` launcher rebuilds at every start (see `agents/bin/firstmate`). Start it with `firstmate`.
+**firstmate.** The code is the upstream clone in `~/Projects/firstmate`; never edit it. Its settings are `firstmate/` here. Its working home, `~/.local/state/firstmate`, is scratch that the `firstmate` launcher rebuilds at every start (see `agents/bin/firstmate`). Start it with `firstmate`. Your project priority order goes in the untracked `~/.config/agents/local/priorities.md`; the launcher copies it in and firstmate orders "what needs me today" by it.
 
 **Add a project.** Clone it into `~/Projects/<name>`, run `/project-setup` in it, and restart `firstmate`. `/project-setup` writes `docs/agents/route.md` (building or live, delivery, check command), the git-ignored state file `.agents/state.md` and `STATUS.md`; rerun it to change a value. For the no-mistakes gate, run `no-mistakes init` in the repo.
 

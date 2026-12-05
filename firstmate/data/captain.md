@@ -35,6 +35,7 @@ The captain's standing instruction on when news reaches them. It changes when th
 ## What needs the captain
 
 - When the captain asks what needs them today, answer with one list across all registered projects, most urgent first, each with its full URL: open `needs-decision` comments with no `resolved` reply, PRs waiting at a live project's merge gate, `ready-for-human` issues, and each project's `STATUS.md` "Waiting on the owner" section.
+- When `data/priorities.md` exists (the captain's private priority list, copied in at every start), order that list and any cross-project suggestion by it.
 
 ## Suggestions and status upkeep
 

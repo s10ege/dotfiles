@@ -11,6 +11,9 @@ export FM_HOME="$HOME/.local/state/firstmate"
 export FM_FLEET_PRUNE=0
 mkdir -p "$FM_HOME/projects"
 cp -R "$HOME/.config/firstmate/." "$FM_HOME/"
+# The captain's project priority order lives in a private, untracked file (agents/local/ is git-ignored).
+prio=$HOME/.config/agents/local/priorities.md
+if [ -f "$prio" ]; then cp "$prio" "$FM_HOME/data/priorities.md"; else rm -f "$FM_HOME/data/priorities.md"; fi
 
 # key: value line from a route file
 val() { awk -v k="$1:" '$1 == k { print $2; exit }' "$2"; }

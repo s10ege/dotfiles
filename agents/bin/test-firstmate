@@ -12,7 +12,8 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 
 H=$t/home; P=$H/Projects; FMH=$H/.local/state/firstmate; reg=$FMH/data/projects.md
 mkdir -p "$P" "$t/bin" "$H/.config"
-ln -s "$repo/agents" "$H/.config/agents"; ln -s "$repo/firstmate" "$H/.config/firstmate"
+mkdir "$H/.config/agents"; for e in "$repo"/agents/*; do ln -s "$e" "$H/.config/agents/"; done   # own local/
+ln -s "$repo/firstmate" "$H/.config/firstmate"
 # stub claude records cwd, FM_HOME and args; FM_FLEET_PRUNE goes to its own file
 printf '#!/bin/sh\nprintf "cwd=%%s\\nFM_HOME=%%s\\nargs=%%s\\n" "$PWD" "$FM_HOME" "$*" > "%s/claude.out"\nprintf "%%s\\n" "${FM_FLEET_PRUNE-unset}" > "%s/prune.out"\n' "$t" "$t" > "$t/bin/claude"
 chmod +x "$t/bin/claude"
@@ -77,6 +78,11 @@ check "project losing its route file drops out" "! grep -q gamma '$reg' && [ ! -
 rm "$FMH/projects/beta"; mkdir "$FMH/projects/beta"; touch "$FMH/projects/beta/keep"; run
 check "a real directory in projects/ is never replaced" "[ ! -L '$FMH/projects/beta' ] && [ -f '$FMH/projects/beta/keep' ]"
 rm -rf "$FMH/projects/beta"; run
+check "no priorities file, no copy" "[ ! -e '$FMH/data/priorities.md' ]"
+mkdir -p "$H/.config/agents/local"; echo '1. alpha' > "$H/.config/agents/local/priorities.md"; run
+check "priorities file copied into the home" "cmp -s '$H/.config/agents/local/priorities.md' '$FMH/data/priorities.md'"
+rm "$H/.config/agents/local/priorities.md"; run
+check "removed priorities file leaves no stale copy" "[ ! -e '$FMH/data/priorities.md' ]"
 
 # --- firstmate's own scripts read the generated home (read-only export of the real clone)
 fm=$HOME/Projects/firstmate
