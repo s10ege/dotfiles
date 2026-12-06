@@ -8,7 +8,10 @@ if [ "${1:-}" != "--link-only" ]; then
   # Without Omarchy (a headless agent host) packages-no-omarchy.txt adds the agent toolchain.
   lists=("$c/packages.txt")
   [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] || lists+=("$c/packages-no-omarchy.txt")
-  grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}" | sudo pacman -S --needed -
+  # Targets go as arguments, not "-": pacman reopens /dev/tty for stdin targets and fails without a terminal.
+  # --noconfirm takes pacman's defaults (provider choices, confirmation).
+  mapfile -t pkgs < <(grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}")
+  sudo pacman -S --needed --noconfirm "${pkgs[@]}"
 
   # No Omarchy: mise is not preinstalled.
   if ! command -v mise >/dev/null; then

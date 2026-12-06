@@ -225,7 +225,12 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
                 '#!/bin/bash\n'
                 'name=${0##*/}; [ "$name" = sudo ] && exec "$@"\n'
                 'printf "%s %s\\n" "$name" "$*" >> "$HOME/installs"\n'
-                '[ "$name" = pacman ] && cat >> "$HOME/installs"\n'
+                # Real pacman reopens /dev/tty to read targets from "-", which fails with no terminal
+                # even under --noconfirm; without --noconfirm it prompts (provider choice, confirmation).
+                'if [ "$name" = pacman ]; then\n'
+                '  for a in "$@"; do [ "$a" = - ] && { echo "error: failed to reopen stdin for reading" >&2; exit 1; }; done\n'
+                '  case " $* " in *" --noconfirm "*) ;; *) echo "error: would prompt" >&2; exit 1;; esac\n'
+                'fi\n'
                 '[ "$name" = git ] && [ "$1" = clone ] && mkdir -p "${@: -1}"\n'
                 'exit 0\n')
             (stubs / tool).chmod(0o755)
