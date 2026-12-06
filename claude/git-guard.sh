@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bash 3.2 launcher; Python (shared mise tool) parses JSON and shell words, never evals.
+# Launcher; Python (shared mise tool) parses JSON and shell words, never evals.
 # Conservative literal-command guard, not a shell interpreter. All stash forms denied.
 python3 -c '
 import json

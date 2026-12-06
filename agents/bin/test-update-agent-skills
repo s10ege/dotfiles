@@ -10,9 +10,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 
 # stub notifiers record their args
 mkdir "$t/bin"
-for n in notify-send osascript; do
-  printf '#!/bin/sh\necho "$@" >> "%s/notified"\n' "$t" > "$t/bin/$n"; chmod +x "$t/bin/$n"
-done
+printf '#!/bin/sh\necho "$@" >> "%s/notified"\n' "$t" > "$t/bin/notify-send"; chmod +x "$t/bin/notify-send"
 
 mkrepo() { # mkrepo <name>: bare upstream, a clone "<name>-up" to push from, and the consumer clone
   git init -q --bare "$t/$1.git"
@@ -63,5 +61,12 @@ git -C "$t/skills" restore skills/engineering/other/SKILL.md
 echo mine > "$t/skills/mine"; git -C "$t/skills" add mine; git -C "$t/skills" commit -qm mine; before=$(git -C "$t/skills" rev-parse HEAD)
 run
 [ "$(git -C "$t/skills" rev-parse HEAD)" = "$before" ] && grep -q diverged "$t/notified" && ok "diverged clone left alone and reported" || bad "diverged clone left alone and reported"
+
+# 7 headless host without notify-send: the notes still reach stderr, exit is clean, nothing complains
+mkdir "$t/bare"
+for c in bash git date mkdir dirname grep sed tr cat; do ln -s "$(command -v $c)" "$t/bare/$c"; done
+PATH="$t/bare" SKILLS_REPO="$t/skills" FIRSTMATE_REPO="$t/fm" STAGE_LIST="$t/list" "$here/update-agent-skills" 2>"$t/err"
+rc=$?
+[ "$rc" = 0 ] && grep -q diverged "$t/err" && ! grep -qi "not found" "$t/err" && ok "no notify-send: quiet, clean exit" || bad "no notify-send: quiet, clean exit"
 
 exit $fail

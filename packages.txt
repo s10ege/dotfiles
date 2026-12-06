@@ -1,4 +1,4 @@
-# Extra pacman packages on top of Omarchy.
+# Extra pacman packages for every host (on Omarchy, on top of its own).
 yazi
 ffmpegthumbnailer
 poppler

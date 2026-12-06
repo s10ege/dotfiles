@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "gh-axi",
+            "command": "if command -v gh-axi >/dev/null 2>&1; then gh-axi; fi",
             "timeout": 10
           }
         ]
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "chrome-devtools-axi",
+            "command": "if command -v chrome-devtools-axi >/dev/null 2>&1; then chrome-devtools-axi; fi",
             "timeout": 10
           }
         ]

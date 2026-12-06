@@ -1,0 +1,14 @@
+# Extra pacman packages for a host without Omarchy (headless agent host), on top of packages.txt.
+# claude-code, herdr and omarchy-keyring come from Omarchy's signed repo; add it first (README, "A plain Arch host").
+# Agent toolchain
+git
+base-devel
+openssh
+tailscale
+tmux
+jq
+github-cli
+openai-codex
+omarchy-keyring
+claude-code
+herdr

@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
-# New-machine setup for Omarchy (Arch) and macOS. Safe to rerun. Keep it bash 3.2 compatible (macOS).
+# New-machine setup for Arch, with or without Omarchy. Safe to rerun.
 # Usage: ./bootstrap.sh [--link-only]
 set -euo pipefail
 c=$(cd "$(dirname "$0")" && pwd -P)
 
 if [ "${1:-}" != "--link-only" ]; then
-  case $(uname -s) in
-    Linux)
-      grep -vE '^[[:space:]]*(#|$)' "$c/packages.txt" | sudo pacman -S --needed -
-      ;;
-    Darwin)
-      if ! command -v brew >/dev/null; then
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        eval "$(/usr/local/bin/brew shellenv)"
-      fi
-      brew bundle --file "$c/Brewfile"
-      ;;
-    *)
-      echo "unsupported OS: $(uname -s)" >&2
-      exit 1
-      ;;
-  esac
+  # Without Omarchy (a headless agent host) packages-no-omarchy.txt adds the agent toolchain.
+  lists=("$c/packages.txt")
+  omarchy=false
+  [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] && omarchy=true
+  $omarchy || lists+=("$c/packages-no-omarchy.txt")
+  # Targets go as arguments, not "-": pacman reopens /dev/tty for stdin targets and fails without a terminal.
+  # --noconfirm takes pacman's defaults (provider choices, confirmation).
+  # A plain assignment keeps grep's status, so a missing list stops the script under set -e.
+  list=$(grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}")
+  mapfile -t pkgs <<<"$list"
+  sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+  # Without Omarchy there is no `just integrations` step, so install the herdr hooks the agents' SessionStart runs.
+  $omarchy || "$c/agents/bin/install-herdr-hooks"
 
+  # No Omarchy: mise is not preinstalled.
   if ! command -v mise >/dev/null; then
     curl -fsSL https://mise.run | sh
     PATH="$HOME/.local/bin:$PATH"
@@ -34,8 +32,3 @@ if [ "${1:-}" != "--link-only" ]; then
 fi
 
 "$c/link.sh"
-
-if [ "$(uname -s)" = Darwin ] && [ "${SHELL:-}" != /usr/local/bin/bash ]; then
-  echo "One-time: make Homebrew bash your login shell:"
-  echo "  echo /usr/local/bin/bash | sudo tee -a /etc/shells && chsh -s /usr/local/bin/bash"
-fi

@@ -2,8 +2,8 @@
 # Fast-forward the Matt Pocock skills and firstmate clones. Never merges, rebases or discards:
 # a clone with local changes or a diverged branch is left alone and reported.
 # When files of a stage that route uses change, append old/new commits and files to the list
-# and send one desktop notification. Runs as an Omarchy post-update hook and from dotfiles-sync (Mac).
-# Keep it bash 3.2 compatible (macOS). Env overrides exist for tests.
+# and send one desktop notification. Runs as an Omarchy post-update hook and from dotfiles-sync (no Omarchy).
+# Env overrides exist for tests.
 set -u
 
 skills=${SKILLS_REPO:-$HOME/.agents/src/mattpocock-skills}
@@ -67,9 +67,5 @@ fi
 printf '%s' "$notes" >&2
 body=$(printf '%s' "$notes" | tr '\n' ';' | sed 's/;$//; s/;/; /g')
 [ -z "$log" ] || body="$body (list: $list)"
-if [ "$(uname -s)" = Darwin ]; then
-  osascript -e 'on run {t, b}' -e 'display notification b with title t' -e 'end run' "Agent skills updated" "$body" || true
-else
-  notify-send "Agent skills updated" "$body" || true
-fi
+command -v notify-send >/dev/null && { notify-send "Agent skills updated" "$body" || true; }  # headless host: stderr above is the report
 exit 0
