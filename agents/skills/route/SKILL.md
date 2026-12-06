@@ -18,7 +18,7 @@ Route outranks every other skill. Matt Pocock's stage skills decide how each sta
 - **Decision log**: one comment on the effort issue listing every Log decision; the user reads it after merge.
 - **Building** or **live**: the project's posture in its route file. A live project runs automations people depend on.
 - **Risky**: migrations, schema or stored data, concurrency, security, or anything hard to reverse.
-- **Route file**: `docs/agents/route.md` (posture, delivery, owner-only areas, `check:` command, model overrides). **State file**: the git-ignored `.agents/state.md`, one section per active effort.
+- **Route file**: `docs/agents/route.md` (posture, delivery, owner-only areas, `check:` and `preview:` commands, model overrides). **State file**: the git-ignored `.agents/state.md`, one section per active effort.
 
 ## Start: `/route <goal>`
 
@@ -75,6 +75,7 @@ Claude Code subagents take `model` and `effort`; Codex takes `-m <model> -c mode
 - Before every outer merge: Matt's code-review (Opus), a second opinion, and a Fable review when risky. Where the repo has a `no-mistakes` remote, push through no-mistakes with its review on; that review is the second opinion. Elsewhere the second opinion is Codex (`codex review --base <base> -c model="<Codex model>" -c model_reasoning_effort="high"`), run in parallel with code-review. When there is a PR, post the Codex and Fable reviews on it as comments next to code-review's reports (implement-spec step 8), so every review is visible at the merge gate; the no-mistakes review is already on its PR. One fresh implementer fixes the accepted findings; a finding the coordinator rejects becomes a Log decision.
 - Only Opus or Fable agents merge, inner and outer. A Sonnet, Haiku or Codex agent that reaches a merge asks the user.
 - The outer merge waits for the `check:` command, CI and the reviews to pass. Then a building project merges it and reports; a live project stops at the merge gate with the PR's full URL. Delivery follows the route file.
+- **Preview**: when the route file has a `preview:` command, the merge gate comes with the PR running for the user to try. In a worktree of the PR head, run the command in the background with `PORT` set to a free port (3001 first), load the page to confirm it serves, and give its `http://localhost:<port>` URL beside the PR's. Rebuild it when the PR head changes. One preview per project: a newer PR at the gate replaces it, and once the PR merges or closes, stop it and remove its worktree.
 
 ### State and reports
 

@@ -17,6 +17,7 @@ Write what `route` reads, in the current repo only. The route file is how firstm
    - **Delivery**: `local` (commits stay local) or `pr`; and whether the repo uses no-mistakes (`git remote -v` shows a `no-mistakes` remote).
    - **Owner-only areas**: paths or topics agents must ask about first (secrets, billing, migrations); `none` is valid.
    - **Check command**: detect from `package.json` scripts (`check`, then `test`), `justfile` (`check`, `test`), `Makefile`, `pyproject.toml` (pytest, ruff); recommend the detected command, or `none`.
+   - **Preview command**: how route runs a PR's app for the user to try at the merge gate: a shell command, run from a worktree's root, that builds the app and serves it in the foreground on `$PORT`. Detect a serve script (`preview`, `start`) in `package.json`; recommend it, or `none` for a project with nothing to open.
    - **Model overrides**: `none`, or `ticket kind: model` pairs that beat route's table.
 4. **Write `docs/agents/route.md`** from the template below, replacing only changed lines. Never duplicate a field.
 5. **Git-ignore state.** Create `.agents/state.md` when missing, with the heading `# State`. When `git check-ignore -q .agents/state.md` fails, add `.agents/` to `.git/info/exclude`.
@@ -35,10 +36,11 @@ delivery: pr
 no-mistakes: yes
 owner-only: none
 check: npm test
+preview: none
 models: none
 ```
 
-`posture` is `building` or `live`; `delivery` is `local` or `pr`; `no-mistakes` is `yes` or `no`; `check` is a shell command run from the repo root, `none` to skip it. The check-before-finish hook runs `check:` when the worktree has changes and blocks the stop on failure.
+`posture` is `building` or `live`; `delivery` is `local` or `pr`; `no-mistakes` is `yes` or `no`; `check` is a shell command run from the repo root, `none` to skip it. `preview` is a shell command serving the app on `$PORT`, `none` when there is nothing to open. The check-before-finish hook runs `check:` when the worktree has changes and blocks the stop on failure.
 
 ## STATUS.md template
 
