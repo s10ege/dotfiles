@@ -143,7 +143,7 @@ with tempfile.TemporaryDirectory() as tmp:
     bindir = base / 'fakebin'
     bindir.mkdir()
     log = base / 'notified'
-    for n in ('notify-send', 'osascript'):
+    for n in ('notify-send',):
         (bindir / n).write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
         (bindir / n).chmod(0o755)
     nenv = dict(os.environ, PATH=f'{bindir}:{os.environ["PATH"]}')

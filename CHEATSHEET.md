@@ -95,14 +95,14 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 ### Maintenance
 | Use | What it does | Reach for it when |
 |---|---|---|
-| Update hook | `update-agent-skills` fast-forwards Matt's skills and firstmate after each Omarchy update (Mac: in `/dotfiles-sync apply`) and notifies when a stage route uses changed, listed in `~/.local/state/agent-skills/stage-changes.txt` | the notification names a changed stage: check route's stage map and conflict table |
+| Update hook | `update-agent-skills` fast-forwards Matt's skills and firstmate after each Omarchy update (no Omarchy: in `/dotfiles-sync apply`) and notifies when a stage route uses changed, listed in `~/.local/state/agent-skills/stage-changes.txt` | the notification names a changed stage: check route's stage map and conflict table |
 | `/updatefirstmate` | firstmate: pulls the latest firstmate and restarts the running session on it | a firstmate update landed while the chat is open |
 | `/stow` | firstmate: saves what the session learned and fixes stale work records; lasting preferences go in `firstmate/data/captain.md` here, since its home is scratch | before restarting a long firstmate session |
 | Daily check | firstmate, when it starts over a day after the last check: trims `STATUS.md` files over 150 lines, fixes facts in project docs, and lists branches and worktrees to clean up | automatic; approve the cleanup lists |
 | `suggestion` issues | firstmate proposes an exact edit to a rule file, at most three open per repo, and never applies it | reviewing what slows agents down |
 | retro | Looks back on a session for what slowed the agent down; firstmate runs it on about one in five struggling worker sessions | after a rough session |
 | writing-for-agents | How to write skills, `AGENTS.md` and `CLAUDE.md` | before editing any of them |
-| `/dotfiles-sync` · `$dotfiles-sync` | Reviews changes here by topic, commits and pushes, then applies them on the other laptop; add `apply` to pull locally | you changed anything in `~/.config` |
+| `/dotfiles-sync` · `$dotfiles-sync` | Reviews changes here by topic, commits and pushes, then applies them on the peer; add `apply` to pull locally | you changed anything in `~/.config` |
 | `/handoff` | Summarizes the session so a fresh one can continue | non-project sessions; project work keeps its state in `.agents/state.md` |
 | `~/.config/agents/AGENTS.md` | Global rules for Claude, Codex, opencode and Pi | a rule should change for every agent |
 | `skillspector scan <dir> --no-llm` | Checks a skill for security issues | before installing a new skill |
@@ -116,24 +116,13 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 | gitlogue | Replays git history as animated typing | `gitlogue` in a repo |
 | kondo | Deletes build junk (node_modules, .venv) | `kondo ~/Projects` |
 
-## Dotfiles (`~/.config`, repo `s10ege/dotfiles`, Omarchy and Mac)
+## Dotfiles (`~/.config`, repo `s10ege/dotfiles`)
 | Task | Command |
 |---|---|
-| New machine (Linux or Mac) | clone to `~/.config`, then `~/.config/bootstrap.sh` (see README) |
-| Mac, once: bash 5 as login shell | `echo /usr/local/bin/bash \| sudo tee -a /etc/shells && chsh -s /usr/local/bin/bash` |
+| New machine | clone to `~/.config`, then `~/.config/bootstrap.sh` (see README) |
 | Fix broken symlinks / share a new skill | `~/.config/link.sh` (or `just -f ~/.config/justfile link`) |
-| Update shared CLI tools (both) | `mise up` |
-| Install packages | Linux: `~/.config/bootstrap.sh` (pacman `packages.txt`) · Mac: `brew bundle --file ~/.config/Brewfile` |
+| Update shared CLI tools | `mise up` |
+| Install packages | `~/.config/bootstrap.sh` (pacman `packages.txt`) |
 | Save + push changes to tracked files | `just -f ~/.config/justfile sync "msg"` (`git add` new files first) |
 | Gate a new repo with no-mistakes | `just -f ~/.config/justfile nm-init` |
 | Add a skill | clone it into `~/.agents/src/`, link its folder into `~/.agents/skills/`, then run `link.sh` |
-
-## Mac window manager (AeroSpace, Option = Omarchy's SUPER)
-| What | Keys |
-|---|---|
-| Terminal / browser / Finder | `Opt+Return` · `Opt+Shift+Return` · `Opt+Shift+F` |
-| Close / full screen / float / split | `Opt+W` · `Opt+F` · `Opt+T` · `Opt+J` |
-| Focus / swap window | `Opt+Arrows` · `Opt+Shift+Arrows` |
-| Workspace / move window there | `Opt+1..0` · `Opt+Shift+1..0` |
-| Next / previous / former workspace | `Opt+Tab` · `Opt+Shift+Tab` · `Opt+Ctrl+Tab` |
-| Resize | `Opt+-` / `Opt+=` (width) · `Opt+Shift+-` / `Opt+Shift+=` (height) |

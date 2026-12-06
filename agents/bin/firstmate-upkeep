@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Helper for firstmate's suggestion and STATUS upkeep (see the end of firstmate/data/captain.md).
-# State lives in the scratch home $FM_HOME/data. Keep it bash 3.2 compatible (macOS).
+# State lives in the scratch home $FM_HOME/data.
 #   daily-due          exit 0 ("due") when the last daily check is over 24 hours old or absent
 #   daily-done         record the daily check as done now
 #   status             one line per registered project: name posture STATUS.md-lines ok|OVER

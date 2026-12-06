@@ -5,7 +5,6 @@
 !/CHEATSHEET.md
 !/justfile
 !/packages.txt
-!/Brewfile
 !/bootstrap.sh
 !/link.sh
 !/.no-mistakes.yaml
@@ -34,8 +33,6 @@
 !/mise/
 !/nvim/
 !/starship.toml
-!/wezterm/
-!/aerospace/
 
 # never commit backups or local state inside allowed dirs
 *.bak

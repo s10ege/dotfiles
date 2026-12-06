@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
     res = hook(CHECK, {'cwd': str(r), 'stop_hook_active': True})
     assert res.returncode == 0 and res.stdout == '', 'loop guard'
 
-    # No GNU timeout on PATH (macOS): the check still runs, so only a real failure blocks.
+    # No GNU timeout on PATH: the check still runs, so only a real failure blocks.
     bare = base / 'bare-bin'
     bare.mkdir()
     for tool in ('bash', 'cat', 'git', 'jq', 'sed', 'head', 'tail'):
@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def hook_bare(payload):
         return subprocess.run([str(CHECK)], input=json.dumps(payload), text=True, capture_output=True,
                               env=dict(os.environ, PATH=str(bare)))
-    res = hook_bare({'cwd': str(with_route('mac-pass', 'check: true'))})
+    res = hook_bare({'cwd': str(with_route('no-timeout-pass', 'check: true'))})
     assert res.returncode == 0 and res.stdout == '', res
     out = json.loads(hook_bare({'cwd': str(r)}).stdout)
     assert 'BOOM' in out['reason'], out

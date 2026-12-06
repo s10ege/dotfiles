@@ -53,9 +53,9 @@ The user runs Claude Code and Codex at the same time, often on the same repo.
 - For parallel work on one repo, use a separate git worktree per agent (`herdr worktree ...`) instead of sharing a working tree.
 - Do not edit shared agent config (`~/.config/agents`, `~/.claude/settings.json`, `~/.codex/config.toml`) unless asked; the dotfiles repo in `~/.config` owns it.
 
-## Machines: Omarchy (Arch + Hyprland) and an Intel Mac (macOS 13), herdr
+## Machine: Omarchy (Arch + Hyprland), herdr
 
-- Dotfiles live in `~/.config` (git repo `s10ege/dotfiles`) on both; see `~/.config/README.md`. Shared CLI tools come from mise on both. Shared skills live in `~/.agents/skills` and are linked into each agent with `~/.config/link.sh`.
+- Dotfiles live in `~/.config` (git repo `s10ege/dotfiles`); see `~/.config/README.md`. Shared CLI tools come from mise. Shared skills live in `~/.agents/skills` and are linked into each agent with `~/.config/link.sh`.
 
 ## Web research
 

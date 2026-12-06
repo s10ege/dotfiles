@@ -1,8 +1,6 @@
 export PATH="$HOME/.local/bin:$PATH"
 # Omarchy environment (OMARCHY_PATH + PATH), needed even for non-interactive shells
 [[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && source /usr/share/omarchy/default/bash/env-bootstrap
-# Homebrew environment on the Intel Mac
-[[ -x /usr/local/bin/brew ]] && eval "$(/usr/local/bin/brew shellenv)"
 
 # If not running interactively, don't do anything else (leave this above the rc source)
 [[ $- != *i* ]] && return
@@ -12,7 +10,7 @@ export PATH="$HOME/.local/bin:$PATH"
 if [[ -n ${OMARCHY_PATH:-} && -r $OMARCHY_PATH/default/bash/rc ]]; then
   source "$OMARCHY_PATH/default/bash/rc"
 else
-  # No Omarchy (macOS): the few Omarchy defaults relied on here
+  # No Omarchy: the few Omarchy defaults relied on here
   export EDITOR=nvim
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v starship >/dev/null && eval "$(starship init bash)"
@@ -38,14 +36,12 @@ y() {
   rm -f -- "$tmp"
 }
 
-# atuin: searchable shell history on Ctrl+R (needs bash-preexec: Arch path, then Homebrew)
-for f in /usr/share/bash-preexec/bash-preexec.sh "${HOMEBREW_PREFIX:-/usr/local}/etc/profile.d/bash-preexec.sh"; do
-  if command -v atuin >/dev/null && [[ -f $f ]]; then
-    source "$f"
-    eval "$(atuin init bash)"
-    break
-  fi
-done
+# atuin: searchable shell history on Ctrl+R (needs bash-preexec)
+f=/usr/share/bash-preexec/bash-preexec.sh
+if command -v atuin >/dev/null && [[ -f $f ]]; then
+  source "$f"
+  eval "$(atuin init bash)"
+fi
 unset f
 
 [[ -r $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"

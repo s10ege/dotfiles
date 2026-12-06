@@ -33,38 +33,36 @@ with tempfile.TemporaryDirectory(prefix='.dotfiles-sync-test-', dir=ROOT) as tmp
     for repo in (a, b):
         repo.parent.mkdir()
     run(['git', 'clone', str(bare), str(a)], base, env)
-    for path in ('bash', 'nvim', 'mise', 'hypr', 'aerospace', 'agents/skills/dotfiles-sync'):
+    for path in ('bash', 'nvim', 'mise', 'hypr', 'agents/skills/dotfiles-sync', 'agents/bin'):
         (a / path).mkdir(parents=True)
     (a / 'bash/example').write_text('first\n' + 'context\n' * 20 + 'last\n')
     (a / 'nvim/lazy-lock.json').write_text('{}\n')
     (a / 'mise/config.toml').write_text('[tools]\n')
-    (a / 'Brewfile').write_text('# Mac\n')
     (a / 'hypr/bindings.conf').write_text('# Linux\n')
-    (a / 'aerospace/aerospace.toml').write_text('# Mac\n')
     (a / 'README.md').write_text('fixture\n')
     (a / 'link.sh').write_text('#!/bin/bash\nprintf "link\\n" >> "$CALLS"\n')
     shutil.copy2(APPLY, a / 'agents/skills/dotfiles-sync/apply.sh')
-    run(['git', 'add', '--', 'bash', 'nvim', 'mise', 'Brewfile', 'hypr', 'aerospace',
+    (a / 'agents/bin/update-agent-skills').write_text('#!/bin/bash\nprintf "update-agent-skills\\n" >> "$CALLS"\n')
+    (a / 'agents/bin/update-agent-skills').chmod(0o755)
+    run(['git', 'add', '--', 'bash', 'nvim', 'mise', 'hypr',
          'agents', 'README.md', 'link.sh'], a, env)
     run(['git', 'commit', '-m', 'Fixture'], a, env)
     run(['git', 'push', '-u', 'origin', 'main'], a, env)
     run(['git', 'clone', str(bare), str(b)], base, env)
     shims = base / 'bin'
     shims.mkdir()
-    for name in ('mise', 'brew', 'aerospace', 'hyprctl', 'uname', 'gitleaks'):
+    for name in ('mise', 'hyprctl', 'gitleaks'):
         shim = shims / name
         shim.write_text('''#!/bin/bash
 name=${0##*/}
-if [ "$name" = uname ]; then echo "$TEST_OS"; exit; fi
 printf '%s' "$name" >> "$CALLS"
 printf ' %s' "$@" >> "$CALLS"
 printf '\\n' >> "$CALLS"
-if [ "$name" = aerospace ] && [ "${FAIL_DRY_RUN:-}" = 1 ] && [ "${2:-}" = --dry-run ]; then exit 1; fi
 if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
 ''')
         shim.chmod(0o755)
     calls = base / 'calls'
-    env.update(PATH=str(shims) + ':' + env['PATH'], CALLS=str(calls), TEST_OS='Linux')
+    env.update(PATH=str(shims) + ':' + env['PATH'], CALLS=str(calls), OMARCHY_PATH=str(base))
 
     def git(*args, repo=a, ok=True):
         return run(['git', *args], repo, env, ok)
@@ -75,9 +73,11 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
         git('commit', '-m', 'Incoming fixture change')
         git('push')
 
-    def apply(os_name='Linux', ok=True):
+    def apply(ok=True, omarchy=True):
         calls.write_text('')
-        target_env = dict(env, HOME=str(b.parent), TEST_OS=os_name)
+        target_env = dict(env, HOME=str(b.parent))
+        if not omarchy:
+            target_env['OMARCHY_PATH'] = str(base / 'no-omarchy')
         result = run(['bash', str(b / 'agents/skills/dotfiles-sync/apply.sh')], b,
                      target_env, ok)
         return calls.read_text().splitlines(), result
@@ -137,15 +137,13 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     publish(['mise/config.toml'])
     assert apply()[0] == ['mise install']
 
-    (a / 'Brewfile').write_text('# changed Mac\n')
-    (a / 'aerospace/aerospace.toml').write_text('# changed Mac\n')
-    (a / 'hypr/bindings.conf').write_text('# changed Linux\n')
-    publish(['Brewfile', 'aerospace/aerospace.toml', 'hypr/bindings.conf'])
-    assert apply('Darwin')[0] == [f'brew bundle --file {b}/Brewfile --no-upgrade',
-                                  'aerospace reload-config --dry-run', 'aerospace reload-config']
     (a / 'hypr/bindings.conf').write_text('# Linux reload\n')
     publish(['hypr/bindings.conf'])
     assert apply()[0] == ['hyprctl reload']
+    # Without Omarchy there is no post-update hook, so apply runs the skill updater itself.
+    (a / 'hypr/bindings.conf').write_text('# Linux reload again\n')
+    publish(['hypr/bindings.conf'])
+    assert apply(omarchy=False)[0] == ['hyprctl reload', 'update-agent-skills']
 
     # NUL parsing, deletion and cross-directory rename select both sides.
     newline = a / 'agents' / 'new\nfile.md'
@@ -159,15 +157,6 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     publish([])
     assert apply()[0] == ['hyprctl reload']
 
-    # Dry-run failure prevents the real AeroSpace reload.
-    (a / 'aerospace/aerospace.toml').write_text('# invalid fixture\n')
-    publish(['aerospace/aerospace.toml'])
-    env['FAIL_DRY_RUN'] = '1'
-    observed, result = apply('Darwin', ok=False)
-    assert result.returncode != 0 and observed == ['aerospace reload-config --dry-run']
-    assert 'command failed' in result.stderr
-    del env['FAIL_DRY_RUN']
-
     (b / 'README.md').write_text('local work\n')
     assert apply(ok=False)[1].returncode != 0
     (b / 'README.md').write_text('fixture\n')
@@ -176,31 +165,28 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     git('push')
     assert apply(ok=False)[1].returncode != 0  # Never merge divergent histories.
 
-    # Exercise the real linker only in a fake home and copied repo on both OSes.
-    for os_name in ('Linux', 'Darwin'):
-        home = base / ('links-' + os_name)
-        repo = home / '.config'
-        for directory in ('agents/skills/dotfiles-sync', 'codex', 'opencode'):
-            (repo / directory).mkdir(parents=True)
-        shutil.copy2(ROOT / 'link.sh', repo / 'link.sh')
-        (repo / 'codex/config.toml').write_text('[shared]\nenabled = true\n')
-        (home / '.agents/skills/existing').mkdir(parents=True)
-        (home / '.codex').mkdir()
-        (home / '.codex/config.toml').write_text('[projects."/test"]\ntrust_level = "trusted"\n')
-        link_env = dict(env, HOME=str(home), TEST_OS=os_name)
-        run(['bash', str(repo / 'link.sh')], repo, link_env)
-        for path in ('.agents/skills/dotfiles-sync', '.claude/skills/dotfiles-sync', '.codex/skills/dotfiles-sync'):
-            assert (home / path).resolve() == repo / 'agents/skills/dotfiles-sync'
-        assert (home / '.claude/skills/existing').resolve() == home / '.agents/skills/existing'
-        assert 'trust_level' in (home / '.codex/config.toml').read_text()
-        if os_name == 'Darwin':
-            assert (home / '.bash_profile').is_symlink()
-        run(['bash', str(repo / 'link.sh')], repo, link_env)  # Idempotent.
-        shared = home / '.agents/skills/dotfiles-sync'
-        shared.unlink()
-        shared.mkdir()
-        (shared / 'keep').write_text('existing real skill\n')
-        result = run(['bash', str(repo / 'link.sh')], repo, link_env)
-        assert 'real dir' in result.stdout and (shared / 'keep').is_file()
+    # Exercise the real linker only in a fake home and copied repo.
+    home = base / 'links'
+    repo = home / '.config'
+    for directory in ('agents/skills/dotfiles-sync', 'codex', 'opencode'):
+        (repo / directory).mkdir(parents=True)
+    shutil.copy2(ROOT / 'link.sh', repo / 'link.sh')
+    (repo / 'codex/config.toml').write_text('[shared]\nenabled = true\n')
+    (home / '.agents/skills/existing').mkdir(parents=True)
+    (home / '.codex').mkdir()
+    (home / '.codex/config.toml').write_text('[projects."/test"]\ntrust_level = "trusted"\n')
+    link_env = dict(env, HOME=str(home))
+    run(['bash', str(repo / 'link.sh')], repo, link_env)
+    for path in ('.agents/skills/dotfiles-sync', '.claude/skills/dotfiles-sync', '.codex/skills/dotfiles-sync'):
+        assert (home / path).resolve() == repo / 'agents/skills/dotfiles-sync'
+    assert (home / '.claude/skills/existing').resolve() == home / '.agents/skills/existing'
+    assert 'trust_level' in (home / '.codex/config.toml').read_text()
+    run(['bash', str(repo / 'link.sh')], repo, link_env)  # Idempotent.
+    shared = home / '.agents/skills/dotfiles-sync'
+    shared.unlink()
+    shared.mkdir()
+    (shared / 'keep').write_text('existing real skill\n')
+    result = run(['bash', str(repo / 'link.sh')], repo, link_env)
+    assert 'real dir' in result.stdout and (shared / 'keep').is_file()
 
-print('PASS: selected-hunk push protocol, staged/scan gates, two-clone apply, OS routing, failures and isolated linking')
+print('PASS: selected-hunk push protocol, staged/scan gates, two-clone apply, Omarchy routing, failures and isolated linking')
