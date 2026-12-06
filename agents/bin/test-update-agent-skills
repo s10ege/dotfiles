@@ -64,4 +64,11 @@ echo mine > "$t/skills/mine"; git -C "$t/skills" add mine; git -C "$t/skills" co
 run
 [ "$(git -C "$t/skills" rev-parse HEAD)" = "$before" ] && grep -q diverged "$t/notified" && ok "diverged clone left alone and reported" || bad "diverged clone left alone and reported"
 
+# 7 headless host without notify-send: the notes still reach stderr, exit is clean, nothing complains
+mkdir "$t/bare"
+for c in bash git date mkdir dirname grep sed tr cat; do ln -s "$(command -v $c)" "$t/bare/$c"; done
+PATH="$t/bare" SKILLS_REPO="$t/skills" FIRSTMATE_REPO="$t/fm" STAGE_LIST="$t/list" "$here/update-agent-skills" 2>"$t/err"
+rc=$?
+[ "$rc" = 0 ] && grep -q diverged "$t/err" && ! grep -qi "not found" "$t/err" && ok "no notify-send: quiet, clean exit" || bad "no notify-send: quiet, clean exit"
+
 exit $fail

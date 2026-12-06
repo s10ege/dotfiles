@@ -67,5 +67,5 @@ fi
 printf '%s' "$notes" >&2
 body=$(printf '%s' "$notes" | tr '\n' ';' | sed 's/;$//; s/;/; /g')
 [ -z "$log" ] || body="$body (list: $list)"
-notify-send "Agent skills updated" "$body" || true
+command -v notify-send >/dev/null && { notify-send "Agent skills updated" "$body" || true; }  # headless host: stderr above is the report
 exit 0

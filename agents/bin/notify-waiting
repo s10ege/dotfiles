@@ -13,6 +13,7 @@ away() {
   omarchy-hyprland-session-locked 2>/dev/null || pgrep -f omarchy-screensaver >/dev/null
 }
 
+command -v notify-send >/dev/null || exit 0   # headless host: nothing to notify with
 away || exit 0
 notify-send "$agent" "$msg"
 exit 0
