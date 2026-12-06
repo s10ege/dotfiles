@@ -53,17 +53,18 @@ The user runs Claude Code and Codex at the same time, often on the same repo.
 - For parallel work on one repo, use a separate git worktree per agent (`herdr worktree ...`) instead of sharing a working tree.
 - Do not edit shared agent config (`~/.config/agents`, `~/.claude/settings.json`, `~/.codex/config.toml`) unless asked; the dotfiles repo in `~/.config` owns it.
 
-## Machine: Omarchy (Arch + Hyprland), herdr
+## Machines
 
+- Two hosts: the Omarchy laptop (Arch + Hyprland, herdr), and `home-vps`, a headless plain-Arch VM with no Omarchy or desktop. The laptop reaches it over SSH; it runs firstmate's remote second mate.
 - Dotfiles live in `~/.config` (git repo `s10ege/dotfiles`); see `~/.config/README.md`. Shared CLI tools come from mise. Shared skills live in `~/.agents/skills` and are linked into each agent with `~/.config/link.sh`.
 
 ## Web research
 
 - Search DuckDuckGo: `curl -s -A 'Mozilla/5.0' 'https://html.duckduckgo.com/html/?q=<query>'` (result links are the `uddg=` targets). Read pages with `curl`, `gh` or `r.jina.ai/<url>`. Leave the Firecrawl MCP tools unused; their credits belong to project code.
 
-## Browser automation (Omarchy)
+## Browser automation (Omarchy laptop only)
 
-- For agent browsing, scraping or browser tests use `scraper-chromium` (dedicated profile, fixed debug port 9223, no approval prompts). It prints the CDP websocket URL: `export CHROME_DEVTOOLS_AXI_BROWSER_URL="$(scraper-chromium)"`.
+- On the laptop (`home-vps` has no Chromium or Hyprland), use `scraper-chromium` for agent browsing, scraping or browser tests (dedicated profile, fixed debug port 9223, no approval prompts). It prints the CDP websocket URL: `export CHROME_DEVTOOLS_AXI_BROWSER_URL="$(scraper-chromium)"`.
 - Its window is pinned to workspace 5 silently by a Hyprland rule; never launch another Chromium, never use or touch the user's own Chromium or tabs, open tabs with `newpage --background`, and close tabs you are done with.
 
 ## Maintaining this file

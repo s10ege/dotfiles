@@ -122,7 +122,7 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 | New machine | clone to `~/.config`, then `~/.config/bootstrap.sh` (see README) |
 | Fix broken symlinks / share a new skill | `~/.config/link.sh` (or `just -f ~/.config/justfile link`) |
 | Update shared CLI tools | `mise up` |
-| Install packages | `~/.config/bootstrap.sh` (pacman `packages.txt`) |
+| Install packages | `~/.config/bootstrap.sh` (pacman `packages.txt`, plus `packages-no-omarchy.txt` on a host without Omarchy) |
 | Save + push changes to tracked files | `just -f ~/.config/justfile sync "msg"` (`git add` new files first) |
 | Gate a new repo with no-mistakes | `just -f ~/.config/justfile nm-init` |
 | Add a skill | clone it into `~/.agents/src/`, link its folder into `~/.agents/skills/`, then run `link.sh` |
@@ -137,7 +137,7 @@ Commands run at the Mac unless the row says laptop. `ssh home-vps` and `ssh mac`
 | Shell on the VM | `limactl shell home-vps` |
 | Start (only if `limactl list` says Stopped) | `limactl start home-vps` |
 | Stop | `limactl stop home-vps` (`-f` if it hangs) |
-| After a power cut | Type the FileVault password at the Mac; the VM starts itself (launchd, `limactl autostart enable`) and is up in 1-2 min. Never `limactl start` while it says Starting: the two starts collide and leave it Stopped. Battery flat: press the power button (this MacBook has no `pmset autorestart`) |
+| After a power cut | Type the FileVault password at the Mac; the VM starts itself (launchd, `limactl autostart enable`) and is up in 1-2 min. `limactl list` shows Running while autostart is still booting it, so wait the 1-2 min; a second `limactl start` then can collide and leave it Stopped. Start by hand only if it says Stopped. Battery flat: press the power button (this MacBook has no `pmset autorestart`) |
 | Planned reboot, no unlock stop | `sudo fdesetup authrestart` (laptop: `ssh -t mac sudo fdesetup authrestart`) |
 | Mac never sleeps (lid may close) | `pmset -g \| grep SleepDisabled` shows 1; set at boot by `/Library/LaunchDaemons/local.disablesleep.plist` |
 | Battery limit | `bclm read` shows 77 (Intel settles near 80%); `sudo bclm write <n>` changes it and the boot task keeps the new value |
@@ -145,8 +145,8 @@ Commands run at the Mac unless the row says laptop. `ssh home-vps` and `ssh mac`
 
 After a VM reboot the `vm` mate's worker and herdr server stay down until firstmate's next launch repairs them; act only if the doctor complains.
 
-**Update will not boot: use the fallback kernel.** The VM boots `linux-lts` first; plain `linux` is the fallback. Under vz the serial console only logs (`~/.lima/home-vps/serialv.log`), so the GRUB menu needs a display window on the Mac. Not rehearsed, and GRUB waits only 1 s.
+**Update will not boot: use the fallback kernel.** The VM boots `linux-lts` first; plain `linux` is the fallback. Under vz the serial console only logs (`~/.lima/home-vps/serialv.log`), so the GRUB menu needs a display window on the Mac. GRUB waits 5 s. The entry names are checked, but the full recovery has not been rehearsed.
 1. `limactl stop -f home-vps`, then `limactl edit home-vps --video` (needs a stopped VM; sets `video.display` to `default`, Lima's documented vz display).
 2. `limactl start home-vps`: a window opens on the Mac's desktop. Tap Esc in it from the start until the menu stops counting down.
-3. Pick "Advanced options for Arch Linux", then the entry `with Linux linux` (not `linux-lts`).
+3. Pick "Advanced options for Arch Linux", then "Arch Linux, with Linux linux" (not the `linux-lts` entry).
 4. Once it is up, `limactl stop home-vps`, `limactl edit home-vps --video=false`, `limactl start home-vps`.
