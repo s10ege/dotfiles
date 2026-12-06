@@ -55,7 +55,7 @@ The user runs Claude Code and Codex at the same time, often on the same repo.
 
 ## Machines
 
-- Two hosts: the Omarchy laptop (Arch + Hyprland, herdr), and `home-vps`, a headless plain-Arch VM with no Omarchy or desktop. The laptop reaches it over SSH; it runs firstmate's remote second mate.
+- Two hosts, both running herdr: the Omarchy laptop (Arch + Hyprland), and `home-vps`, a headless plain-Arch VM with no Omarchy or desktop. The laptop reaches it over SSH; it runs firstmate's remote second mate.
 - Dotfiles live in `~/.config` (git repo `s10ege/dotfiles`); see `~/.config/README.md`. Shared CLI tools come from mise. Shared skills live in `~/.agents/skills` and are linked into each agent with `~/.config/link.sh`.
 
 ## Web research

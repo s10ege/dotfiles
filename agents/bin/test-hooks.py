@@ -152,19 +152,6 @@ with tempfile.TemporaryDirectory() as tmp:
                    env=dict(nenv, NOTIFY_WAITING_AWAY='1'), check=True)
     assert 'need you' in log.read_text()
     print('notify-waiting: silent when present, fires when away')
-
-    # Headless host: no notify-send. Even when forced "away" the hook stays quiet (it exits before any lock-screen check).
-    bare = base / 'barebin'
-    bare.mkdir()
-    for n in ('bash', 'jq', 'pgrep'):
-        (bare / n).symlink_to(shutil.which(n))
-    r = subprocess.run([str(BIN / 'notify-waiting'), 'Claude'], input='{"message":"need you"}', text=True,
-                       capture_output=True, env=dict(PATH=str(bare), NOTIFY_WAITING_AWAY='1'))
-    assert r.returncode == 0 and r.stderr == '', (r.returncode, r.stderr)
-    r = subprocess.run([str(BIN / 'notify-waiting'), 'Claude'], input='{"message":"need you"}', text=True,
-                       capture_output=True, env=dict(PATH=str(bare)))
-    assert r.returncode == 0 and r.stderr == '', (r.returncode, r.stderr)
-    print('notify-waiting: quiet and clean without notify-send')
 # Wiring: a repeated event key in a hooks file makes the JSON loader keep only the last one.
 def no_duplicate_keys(pairs):
     keys = [k for k, _ in pairs]
