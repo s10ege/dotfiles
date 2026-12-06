@@ -212,7 +212,9 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
         repo = home / '.config'
         for directory in ('codex', 'opencode', 'nvim/lua/plugins'):
             (repo / directory).mkdir(parents=True)
-        for f in ('link.sh', 'bootstrap.sh', 'packages.txt', 'packages-no-omarchy.txt'):
+        (repo / 'agents/bin').mkdir(parents=True)
+        for f in ('link.sh', 'bootstrap.sh', 'packages.txt', 'packages-no-omarchy.txt',
+                  'agents/bin/install-herdr-hooks'):
             shutil.copy2(ROOT / f, repo / f)
         (repo / 'codex/config.toml').write_text('[shared]\nenabled = true\n')
         theme = home / '.local/state/omarchy/current/theme/neovim.lua'
@@ -234,6 +236,15 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
                 '[ "$name" = git ] && [ "$1" = clone ] && mkdir -p "${@: -1}"\n'
                 'exit 0\n')
             (stubs / tool).chmod(0o755)
+        # herdr writes its hook scripts under $HOME; the stub does the same.
+        (stubs / 'herdr').write_text(
+            '#!/bin/bash\n'
+            '[ "$1 $2" = "integration install" ] || exit 0\n'
+            'case $3 in\n'
+            '  claude) mkdir -p "$HOME/.claude/hooks"; : > "$HOME/.claude/hooks/herdr-agent-state.sh";;\n'
+            '  codex) mkdir -p "$HOME/.codex"; : > "$HOME/.codex/herdr-agent-state.sh";;\n'
+            'esac\n')
+        (stubs / 'herdr').chmod(0o755)
         omarchy_path = base if omarchy else base / 'no-omarchy'
         return repo, dict(env, HOME=str(home), PATH=str(stubs) + ':' + env['PATH'],
                           OMARCHY_PATH=str(omarchy_path))
@@ -245,11 +256,18 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     assert not (repo / 'omarchy').exists(), 'no Omarchy hook directory without Omarchy'
     assert not (repo / 'nvim/lua/plugins/theme.lua').exists(), 'no Omarchy theme link without Omarchy'
     assert (repo.parent / '.claude/skills').is_dir(), 'link.sh still ran'
+    for hook in ('.claude/hooks/herdr-agent-state.sh', '.codex/herdr-agent-state.sh'):
+        assert (repo.parent / hook).is_file(), f'plain host gets {hook}'
+    (repo / 'packages-no-omarchy.txt').unlink()
+    assert run(['bash', str(repo / 'bootstrap.sh')], repo, plain_env, ok=False).returncode != 0, \
+        'a missing package list is fatal'
     repo, omarchy_env = plain_home('omarchy-host', omarchy=True)
     run(['bash', str(repo / 'bootstrap.sh')], repo, omarchy_env)
     installed = (repo.parent / 'installs').read_text()
     assert 'yazi' in installed and 'tailscale' not in installed and 'claude-code' not in installed, installed
     assert (repo / 'omarchy/hooks/post-update.d/update-agent-skills.hook').is_symlink()
     assert (repo / 'nvim/lua/plugins/theme.lua').is_symlink()
+    assert not (repo.parent / '.claude/hooks').exists() and not (repo.parent / '.codex/herdr-agent-state.sh').exists(), \
+        'Omarchy host leaves herdr hooks to just integrations'
 
 print('PASS: selected-hunk push protocol, staged/scan gates, two-clone apply, Omarchy routing, failures, isolated linking, plain Arch link and bootstrap')

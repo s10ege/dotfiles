@@ -21,9 +21,10 @@ ln -sfn "$c/agents/bin/firstmate-focus" ~/.local/bin/firstmate-focus
 ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
 ln -sfn "$c/agents/bin/firstmate-upkeep" ~/.local/bin/firstmate-upkeep
 
-ln -sfn "$c/agents/bin/scraper-chromium" ~/.local/bin/scraper-chromium
 # Omarchy-only links. Without Omarchy, nvim falls back to tokyonight and /dotfiles-sync apply runs update-agent-skills.
 if [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ]; then
+  # scraper-chromium needs Chromium and the Hyprland window rule.
+  ln -sfn "$c/agents/bin/scraper-chromium" ~/.local/bin/scraper-chromium
   # Omarchy theme for nvim.
   t="$HOME/.local/state/omarchy/current/theme/neovim.lua"
   [ -e "$t" ] && ln -sfn "$t" "$c/nvim/lua/plugins/theme.lua"

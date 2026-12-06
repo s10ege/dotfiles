@@ -16,18 +16,7 @@ link:
 
 # install herdr agent-state hooks for every agent
 integrations:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # The tracked Claude/Codex hooks call these scripts via $HOME; installing straight into
-    # ~/.claude and ~/.codex would add a second, absolute-path hook to the tracked files.
-    t=$(mktemp -d)
-    mkdir -p "$t/.claude" "$t/.codex"
-    HOME=$t herdr integration install claude
-    HOME=$t herdr integration install codex
-    mkdir -p ~/.claude/hooks
-    cp "$t/.claude/hooks/herdr-agent-state.sh" ~/.claude/hooks/
-    cp "$t/.codex/herdr-agent-state.sh" ~/.codex/
-    rm -rf "$t"
+    {{justfile_directory()}}/agents/bin/install-herdr-hooks
     for a in opencode pi; do herdr integration install $a; done
 
 # gate every repo of mine (origin on github.com/s10ege) under ~/Projects and ~/.config with no-mistakes

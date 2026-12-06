@@ -7,11 +7,17 @@ c=$(cd "$(dirname "$0")" && pwd -P)
 if [ "${1:-}" != "--link-only" ]; then
   # Without Omarchy (a headless agent host) packages-no-omarchy.txt adds the agent toolchain.
   lists=("$c/packages.txt")
-  [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] || lists+=("$c/packages-no-omarchy.txt")
+  omarchy=false
+  [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] && omarchy=true
+  $omarchy || lists+=("$c/packages-no-omarchy.txt")
   # Targets go as arguments, not "-": pacman reopens /dev/tty for stdin targets and fails without a terminal.
   # --noconfirm takes pacman's defaults (provider choices, confirmation).
-  mapfile -t pkgs < <(grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}")
+  # A plain assignment keeps grep's status, so a missing list stops the script under set -e.
+  list=$(grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}")
+  mapfile -t pkgs <<<"$list"
   sudo pacman -S --needed --noconfirm "${pkgs[@]}"
+  # Without Omarchy there is no `just integrations` step, so install the herdr hooks the agents' SessionStart runs.
+  $omarchy || "$c/agents/bin/install-herdr-hooks"
 
   # No Omarchy: mise is not preinstalled.
   if ! command -v mise >/dev/null; then

@@ -143,9 +143,8 @@ with tempfile.TemporaryDirectory() as tmp:
     bindir = base / 'fakebin'
     bindir.mkdir()
     log = base / 'notified'
-    for n in ('notify-send',):
-        (bindir / n).write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
-        (bindir / n).chmod(0o755)
+    (bindir / 'notify-send').write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    (bindir / 'notify-send').chmod(0o755)
     nenv = dict(os.environ, PATH=f'{bindir}:{os.environ["PATH"]}')
     hook('notify-waiting', {'message': 'hi'}, dict(nenv, NOTIFY_WAITING_AWAY='0'))
     assert not log.exists(), 'must stay quiet while present'
@@ -154,7 +153,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'need you' in log.read_text()
     print('notify-waiting: silent when present, fires when away')
 
-    # Headless host: no notify-send, no lock-screen tool. Even when forced "away" the hook stays quiet.
+    # Headless host: no notify-send. Even when forced "away" the hook stays quiet (it exits before any lock-screen check).
     bare = base / 'barebin'
     bare.mkdir()
     for n in ('bash', 'jq', 'pgrep'):
@@ -165,7 +164,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r = subprocess.run([str(BIN / 'notify-waiting'), 'Claude'], input='{"message":"need you"}', text=True,
                        capture_output=True, env=dict(PATH=str(bare)))
     assert r.returncode == 0 and r.stderr == '', (r.returncode, r.stderr)
-    print('notify-waiting: quiet and clean without notify-send or a lock-screen tool')
+    print('notify-waiting: quiet and clean without notify-send')
 # Wiring: a repeated event key in a hooks file makes the JSON loader keep only the last one.
 def no_duplicate_keys(pairs):
     keys = [k for k, _ in pairs]
@@ -180,4 +179,22 @@ for f in ('claude/settings.json', 'codex/hooks.json'):
 stop = [h['command'] for g in wiring['hooks']['Stop'] for h in g['hooks']]
 assert any('check-before-finish' in c for c in stop) and any('notify-waiting' in c for c in stop), stop
 print('wiring: no repeated keys; Codex Stop runs check-before-finish and notify-waiting')
+
+# Codex's -axi SessionStart hooks are optional tools: a host without them (the plain Arch VM) stays quiet,
+# while a host that has them keeps their exit status.
+tools = ('gh-axi', 'chrome-devtools-axi')
+axi = {t: h['command'] for g in wiring['hooks']['SessionStart'] for h in g['hooks'] for t in tools if t in h['command']}
+assert list(axi) == list(tools), axi
+with tempfile.TemporaryDirectory() as tmp:
+    empty, present = Path(tmp, 'empty'), Path(tmp, 'present')
+    empty.mkdir()
+    present.mkdir()
+    for tool_name, cmd in axi.items():
+        r = subprocess.run(['/bin/sh', '-c', cmd], capture_output=True, text=True, env=dict(PATH=str(empty)))
+        assert r.returncode == 0 and r.stderr == '', (cmd, r.returncode, r.stderr)
+        (present / tool_name).write_text('#!/bin/sh\nexit 3\n')
+        (present / tool_name).chmod(0o755)
+        r = subprocess.run(['/bin/sh', '-c', cmd], capture_output=True, text=True, env=dict(PATH=str(present)))
+        assert r.returncode == 3, (cmd, r.returncode)
+print('wiring: the -axi SessionStart hooks no-op when the tool is missing and pass its status when present')
 print('all hook tests passed')
