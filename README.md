@@ -84,7 +84,7 @@ herdr's state hook (from `just integrations`, or from bootstrap on a host withou
 
 ## A plain Arch host (the VM)
 
-A headless Arch host without Omarchy gets the agent half of these dotfiles: `bootstrap.sh` installs `packages.txt` plus `packages-no-omarchy.txt`, and every Omarchy-only step (Hyprland reload, Omarchy post-update hook, nvim theme link) is skipped there because `/usr/share/omarchy` (or `$OMARCHY_PATH`) is absent. The host is the Lima VM `home-vps` on an Intel Mac, driven from the Omarchy laptop through firstmate's remote mode. It is the `/dotfiles-sync` peer: the laptop's `agents/local/peer` names it, and the VM has no peer file.
+A headless Arch host without Omarchy gets the agent half of these dotfiles: `bootstrap.sh` installs `packages.txt` plus `packages-no-omarchy.txt`, and every Omarchy-only step (Hyprland reload, Omarchy post-update hook, nvim theme link, `scraper-chromium` link) is skipped there because `/usr/share/omarchy` (or `$OMARCHY_PATH`) is absent. The host is the Lima VM `home-vps` on an Intel Mac, driven from the Omarchy laptop through firstmate's remote mode. It is the `/dotfiles-sync` peer: the laptop's `agents/local/peer` names it, and the VM has no peer file.
 
 1. **Create the VM on the Mac** (Lima, flags per ticket #24 in `s10ege/dotfiles`). `--plain` mounts nothing from the Mac home and forwards no ports, which matters for an agent box that runs with bypass permissions. Lima prints an Intel/vz kernel warning on older Macs; the first boot is the real test (`--vm-type=qemu` is the fallback).
 
