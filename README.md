@@ -94,7 +94,11 @@ A headless Arch host without Omarchy gets the agent half of these dotfiles: `boo
    limactl shell arch
    ```
 
-   Everything below runs inside the VM as its normal user. Upgrade first with `sudo pacman -Syu`. Optional safety nets: `sudo pacman -S linux-lts` beside `linux` (then regenerate the bootloader config) and a swap file or zram, since Lima guests have no swap.
+   Once autostart is enabled, `limactl start` goes through launchd, and starting the VM by hand while the login autostart is still starting it can stop it. Run `limactl list` first and start by hand only if the VM is stopped.
+
+   The `--plain` Arch guest already has a 512 MB swapfile and `sshd` enabled, and its home is `/home/<user>.guest`.
+
+   Everything below runs inside the VM as its normal user. Upgrade first with `sudo pacman -Syu`. Optional safety nets: `sudo pacman -S linux-lts` beside `linux` (then regenerate the bootloader config, `sudo grub-mkconfig -o /boot/grub/grub.cfg`) and zram swap. GRUB lists the LTS kernel first, so LTS becomes the default boot entry and the regular kernel is the fallback. The zram swap generator takes effect only after a reboot that follows the full upgrade, because the running kernel's modules are gone after the upgrade.
 
 2. **Add Omarchy's signed package repo, once.** It carries `claude-code`, `herdr` and `omarchy-keyring`, which Arch does not. Using it outside Omarchy is unofficial, so keep it after Arch's repos: pacman prefers the first repo for a name, so Omarchy's rebuilt base packages never shadow Arch's. The signing key comes from Omarchy's own Web Key Directory (never a keyserver) and is pinned by fingerprint:
 
@@ -109,7 +113,7 @@ A headless Arch host without Omarchy gets the agent half of these dotfiles: `boo
    sudo pacman -Sy
    ```
 
-   The `gpg` line must print exactly that fingerprint; stop if it prints another.
+   The `gpg` line must print exactly that fingerprint; stop if it prints another. WKD also returns a second key, "Omarchy Package Signing Key (2026)" (fingerprint starting `0C370F6E`). Do not sign it: it signs no packages yet, packages are still signed by the pinned key `40DFB630FF42BCFFB047046CF0134EE680CAC571`, and `omarchy-keyring` keeps both keys maintained. Only the pinned key gets `--lsign-key`.
 
 3. **Tailscale and SSH.** A Lima guest has no inbound address from the Mac, so the VM joins the tailnet and the laptop reaches it by its Tailscale name.
 
@@ -138,7 +142,7 @@ A headless Arch host without Omarchy gets the agent half of these dotfiles: `boo
    ~/.config/bootstrap.sh
    ```
 
-   Bootstrap installs `packages.txt` and `packages-no-omarchy.txt` (agent toolchain: git, base-devel, openssh, tailscale, tmux, jq, github-cli, openai-codex, claude-code, herdr), installs mise, runs `mise install` and runs `link.sh`. mise supplies the rest of the shared CLIs, including firstmate's two npm/binary requirements: `tasks-axi` (`npm:tasks-axi`) and `treehouse` (`github:kunchenguid/treehouse`). It also clones firstmate into `~/Projects/firstmate`, the remote code root; firstmate's own doctor checks the host and links its entrypoint (`bin/fm-on.sh <host> fm-remote-doctor.sh --fix`, see `docs/remote-secondmates.md` in that clone).
+   Bootstrap installs `packages.txt` and `packages-no-omarchy.txt` (agent toolchain: git, base-devel, openssh, tailscale, tmux, jq, github-cli, openai-codex, claude-code, herdr) with no terminal and no prompts, taking pacman's defaults. It then installs mise, runs `mise install` and runs `link.sh`. mise supplies the rest of the shared CLIs, including firstmate's two npm/binary requirements: `tasks-axi` (`npm:tasks-axi`) and `treehouse` (`github:kunchenguid/treehouse`). It also clones firstmate into `~/Projects/firstmate`, the remote code root; firstmate's own doctor checks the host and links its entrypoint (`bin/fm-on.sh <host> fm-remote-doctor.sh --fix`, see `docs/remote-secondmates.md` in that clone).
 
 6. **The logins only you can do**, in the VM: `claude` and `codex` login, `gh auth login`, the Tailscale approval from step 3, and Codex's `/hooks` trust (see Agent setup). Credentials stay on the VM; none are copied from the laptop.
 
