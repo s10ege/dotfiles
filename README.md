@@ -18,10 +18,11 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `firstmate/` | firstmate settings in its home layout: `data/captain.md` preferences and `config/` choices. `agents/bin/firstmate` (linked to `~/.local/bin`) copies them into the scratch home `~/.local/state/firstmate`, registers every `~/Projects` clone with a `docs/agents/route.md`, and starts a session in the `~/Projects/firstmate` clone. |
 | `no-mistakes/config.yaml` | Global no-mistakes gate config (reviewer: claude, then codex) |
 | `bash/bashrc` | Linked to `~/.bashrc`. Aliases `cc` (Claude) and `co` (Codex), `y` (yazi), atuin. Uses Omarchy's rc when present, else sets up the few Omarchy defaults itself. Sources the untracked `~/.bashrc.local` for machine-local shortcuts. |
-| `mise/config.toml` | Every shared CLI tool and its version (agents, gh, node, nvim, starship, atuin, lazygit, just, rg, fd, yazi, herdr, no-mistakes, zoxide, fzf, gitleaks) |
+| `mise/config.toml` | Every shared CLI tool and its version (agents, gh, node, nvim, starship, atuin, lazygit, just, rg, fd, yazi, herdr, no-mistakes, zoxide, fzf, gitleaks, tasks-axi, treehouse) |
 | `nvim/`, `starship.toml`, `git/`, `lazygit/`, `atuin/`, `herdr/` | Tool configs, read in place from `~/.config` |
 | `hypr/` | Hyprland (read in place) |
 | `packages.txt` | Extra pacman packages on top of Omarchy |
+| `packages-no-omarchy.txt` | Agent toolchain for a host without Omarchy; `bootstrap.sh` adds it only there |
 | `justfile` | Optional task recipes; `just` comes from mise |
 
 Repo-owned skills live in `agents/skills/`; `link.sh` links each into `~/.agents/skills`, then into both `~/.claude/skills` and `~/.codex/skills`. Existing third-party skills in `~/.agents/skills` stay in place. A real directory with the same name is preserved and reported as skipped.
@@ -32,6 +33,8 @@ Repo-owned skills live in `agents/skills/`; `link.sh` links each into `~/.agents
 git clone https://github.com/s10ege/dotfiles ~/.config   # on a fresh Omarchy, merge into the existing ~/.config
 ~/.config/bootstrap.sh   # pacman packages.txt, mise install, link.sh
 ```
+
+A host without Omarchy (the headless VM) needs one-time steps first: see [A plain Arch host](#a-plain-arch-host-the-vm).
 
 Optional:
 
@@ -79,44 +82,78 @@ herdr's state hook (from `just integrations`) shows each agent in herdr's sideba
 - For code repos, push with `git push no-mistakes` instead of `git push origin`.
 - `ccusage daily` shows Claude, Codex and Pi usage.
 
-## Connect two machines (Tailscale + SSH)
+## A plain Arch host (the VM)
 
-Perform this setup yourself on both machines. The repo must be at `~/.config`
-with an upstream configured on each. We use ordinary SSH over Tailscale.
+A headless Arch host without Omarchy gets the agent half of these dotfiles: `bootstrap.sh` installs `packages.txt` plus `packages-no-omarchy.txt`, and every Omarchy-only step (Hyprland reload, Omarchy post-update hook, nvim theme link) is skipped there because `/usr/share/omarchy` (or `$OMARCHY_PATH`) is absent. The planned host is a Lima VM on an Intel Mac, driven from the Omarchy laptop through firstmate's remote mode. It is the `/dotfiles-sync` peer: the laptop's `agents/local/peer` names it, and the VM has no peer file.
 
-1. On each machine, install and log in following [Tailscale's Linux instructions](https://tailscale.com/docs/install/linux):
+1. **Create the VM on the Mac** (Lima, flags per ticket #24 in `s10ege/dotfiles`). `--plain` mounts nothing from the Mac home and forwards no ports, which matters for an agent box that runs with bypass permissions. Lima prints an Intel/vz kernel warning on older Macs; the first boot is the real test (`--vm-type=qemu` is the fallback).
+
+   ```bash
+   limactl create --name=arch --vm-type=vz --cpus=4 --memory=8 --disk=100 --plain template:archlinux
+   limactl start arch && limactl autostart enable arch   # autostart at login (start-at-login is deprecated)
+   limactl shell arch
+   ```
+
+   Everything below runs inside the VM as its normal user. Upgrade first with `sudo pacman -Syu`. Optional safety nets: `sudo pacman -S linux-lts` beside `linux` (then regenerate the bootloader config) and a swap file or zram, since Lima guests have no swap.
+
+2. **Add Omarchy's signed package repo, once.** It carries `claude-code`, `herdr` and `omarchy-keyring`, which Arch does not. Using it outside Omarchy is unofficial, so keep it after Arch's repos: pacman prefers the first repo for a name, so Omarchy's rebuilt base packages never shadow Arch's. The signing key comes from Omarchy's own Web Key Directory (never a keyserver) and is pinned by fingerprint:
+
+   ```bash
+   printf '\n[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n' | sudo tee -a /etc/pacman.conf
+   export GNUPGHOME=$(mktemp -d)
+   gpg --batch --auto-key-locate clear,nodefault,wkd --locate-external-keys pkgs@omarchy.org
+   gpg --batch --export 40DFB630FF42BCFFB047046CF0134EE680CAC571 > "$GNUPGHOME/omarchy.gpg"
+   sudo pacman-key --add "$GNUPGHOME/omarchy.gpg"
+   sudo pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571
+   gpgconf --kill all; rm -rf "$GNUPGHOME"; unset GNUPGHOME
+   sudo pacman -Sy
+   ```
+
+   The `gpg` line must print exactly that fingerprint; stop if it prints another.
+
+3. **Tailscale and SSH.** A Lima guest has no inbound address from the Mac, so the VM joins the tailnet and the laptop reaches it by its Tailscale name.
 
    ```bash
    sudo pacman -S --needed tailscale openssh
-   sudo systemctl enable --now tailscaled
-   sudo tailscale up
-   sudo systemctl enable --now sshd
+   sudo systemctl enable --now tailscaled sshd
+   sudo tailscale up   # open the printed login link and approve the device
    ```
 
-2. Exchange public SSH keys in both directions. Reuse an existing key or generate one with `ssh-keygen -t ed25519`. Copy that machine's `.pub` file contents into `~/.ssh/authorized_keys` on the other, without replacing existing keys. On each destination, run `mkdir -p ~/.ssh`, `chmod 700 ~/.ssh`, and `chmod 600 ~/.ssh/authorized_keys` after adding the key. Never copy the private key. Find each machine's Tailscale host name or `100.x.y.z` address in the Tailscale device list.
-3. On **each** machine, write the other machine's SSH destination:
+4. **SSH keys, one way only: laptop to VM.** On the laptop, reuse a key or run `ssh-keygen -t ed25519`, then append its `.pub` line to the VM's `~/.ssh/authorized_keys` without replacing existing keys (`mkdir -p ~/.ssh; chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys`). Never copy a private key. The VM gets no key into the laptop and no peer file, so a compromised agent box cannot reach the laptop. From the laptop, verify the host-key fingerprint on first connect, and let SSH find the key without a password prompt (unlock it in your agent):
 
    ```bash
    mkdir -p ~/.config/agents/local
-   printf '%s\n' 'username@other-host.tailnet-name.ts.net' > ~/.config/agents/local/peer
-   ssh username@other-host.tailnet-name.ts.net true
+   printf '%s\n' 'username@vm-name.tailnet-name.ts.net' > ~/.config/agents/local/peer
+   ssh username@vm-name.tailnet-name.ts.net true
    ```
 
-   Replace the example with the peer's actual username and Tailscale name/IP.
-   The peer file is gitignored: exactly one line containing `user@host` or an
-   SSH config alias, no comments, options or shell syntax. Use letters, digits,
-   dots, underscores and hyphens, with one optional `@`; no leading `-`.
-   Verify the host-key fingerprint on first connection. SSH must find the key
-   without an interactive password prompt (unlock it in your SSH agent).
+   The peer file is gitignored: exactly one line with `user@host` or an SSH config alias, no comments, options or shell syntax (letters, digits, dots, underscores and hyphens, one optional `@`, no leading `-`).
 
-After a push, the skill invokes the peer's `agents/skills/dotfiles-sync/apply.sh`
-with a five-second SSH connection timeout. If the peer is offline, run apply mode
+5. **Clone the dotfiles and bootstrap** (inside the VM; the repo is public, so no login is needed yet):
+
+   ```bash
+   sudo pacman -S --needed git base-devel
+   rmdir ~/.config 2>/dev/null   # an empty directory blocks the clone
+   git clone https://github.com/s10ege/dotfiles ~/.config
+   ~/.config/bootstrap.sh
+   ```
+
+   Bootstrap installs `packages.txt` and `packages-no-omarchy.txt` (agent toolchain: git, base-devel, openssh, tailscale, tmux, jq, github-cli, openai-codex, claude-code, herdr), installs mise, runs `mise install` and runs `link.sh`. mise supplies the rest of the shared CLIs, including firstmate's two npm/binary requirements: `tasks-axi` (`npm:tasks-axi`) and `treehouse` (`github:kunchenguid/treehouse`). It also clones firstmate into `~/Projects/firstmate`, the remote code root; firstmate's own doctor checks the host and links its entrypoint (`bin/fm-on.sh <host> fm-remote-doctor.sh --fix`, see `docs/remote-secondmates.md` in that clone).
+
+6. **The logins only you can do**, in the VM: `claude` and `codex` login, `gh auth login`, the Tailscale approval from step 3, and Codex's `/hooks` trust (see Agent setup). Credentials stay on the VM; none are copied from the laptop.
+
+Keep the VM current with `sudo pacman -Syu`; Omarchy's repo is a normal pacman repo there.
+
+## Syncing with a peer
+
+After a push, `/dotfiles-sync` invokes the peer's `agents/skills/dotfiles-sync/apply.sh`
+over SSH with a five-second connection timeout. If the peer is offline, run apply mode
 there next time. If SSH connected but apply failed, review the printed error.
 The helper refuses local changes and pulls only fast-forward updates. It runs
 `link.sh` for link/agent/home-config changes, `mise install` for the mise manifest
-and `hyprctl reload` for Hyprland changes. Without Omarchy it then always runs
-`update-agent-skills` (see Skill updates above). It does not install
-`packages.txt` automatically. If a command fails after pulling, fix it and rerun the printed
+and, on Omarchy only, `hyprctl reload` for Hyprland changes. Without Omarchy it then
+always runs `update-agent-skills` (see Skill updates above). It does not install
+`packages.txt` or `packages-no-omarchy.txt` automatically. If a command fails after pulling, fix it and rerun the printed
 command; another pull has no diff to replay. New home-directory links belong in
 `link.sh`, so their introduction selects the link step.
 
