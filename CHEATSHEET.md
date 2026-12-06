@@ -126,3 +126,27 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 | Save + push changes to tracked files | `just -f ~/.config/justfile sync "msg"` (`git add` new files first) |
 | Gate a new repo with no-mistakes | `just -f ~/.config/justfile nm-init` |
 | Add a skill | clone it into `~/.agents/src/`, link its folder into `~/.agents/skills/`, then run `link.sh` |
+
+## VM host (the Mac runs the VM `home-vps`)
+Commands run at the Mac unless the row says laptop. `ssh home-vps` and `ssh mac` are aliases in the laptop's own `~/.ssh/config`. SSH runs one way: the Mac has no key into the VM, so at the Mac use `limactl shell`, never `ssh`.
+
+| Task | Command |
+|---|---|
+| Reach the VM · the Mac (laptop) | `ssh home-vps` · `ssh mac` |
+| Is the VM up? | `limactl list` (laptop: `ssh mac limactl list`) |
+| Shell on the VM | `limactl shell home-vps` |
+| Start (only if `limactl list` says Stopped) | `limactl start home-vps` |
+| Stop | `limactl stop home-vps` (`-f` if it hangs) |
+| After a power cut | Type the FileVault password at the Mac; the VM starts itself (launchd, `limactl autostart enable`) and is up in 1-2 min. Never `limactl start` while it says Starting: the two starts collide and leave it Stopped. Battery flat: press the power button (this MacBook has no `pmset autorestart`) |
+| Planned reboot, no unlock stop | `sudo fdesetup authrestart` (laptop: `ssh -t mac sudo fdesetup authrestart`) |
+| Mac never sleeps (lid may close) | `pmset -g \| grep SleepDisabled` shows 1; set at boot by `/Library/LaunchDaemons/local.disablesleep.plist` |
+| Battery limit | `bclm read` shows 77 (Intel settles near 80%); `sudo bclm write <n>` changes it and the boot task keeps the new value |
+| Check the VM from firstmate (laptop) | `cd ~/Projects/firstmate && bin/fm-on.sh home-vps fm-remote-doctor.sh --backend herdr` |
+
+After a VM reboot the `vm` mate's worker and herdr server stay down until firstmate's next launch repairs them; act only if the doctor complains.
+
+**Update will not boot: use the fallback kernel.** The VM boots `linux-lts` first; plain `linux` is the fallback. Under vz the serial console only logs (`~/.lima/home-vps/serialv.log`), so the GRUB menu needs a display window on the Mac. Not rehearsed, and GRUB waits only 1 s.
+1. `limactl stop -f home-vps`, then `limactl edit home-vps --video` (needs a stopped VM; sets `video.display` to `default`, Lima's documented vz display).
+2. `limactl start home-vps`: a window opens on the Mac's desktop. Tap Esc in it from the start until the menu stops counting down.
+3. Pick "Advanced options for Arch Linux", then the entry `with Linux linux` (not `linux-lts`).
+4. Once it is up, `limactl stop home-vps`, `limactl edit home-vps --video=false`, `limactl start home-vps`.
