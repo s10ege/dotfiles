@@ -39,11 +39,14 @@ run() {
     exit 1
   fi
 }
+# Omarchy presence decides every Omarchy-only step (same check as link.sh and bootstrap.sh).
+omarchy=false
+[ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] && omarchy=true
 ran=false
 if "$link"; then run bash "$HOME/.config/link.sh"; ran=true; fi
 if "$mise"; then run mise install; ran=true; fi
-if "$hypr"; then run hyprctl reload; ran=true; fi
+if "$hypr" && "$omarchy"; then run hyprctl reload; ran=true; fi
 if ! "$ran"; then echo 'dotfiles-sync: no install/link/reload steps needed.'; fi
 # Omarchy runs this after each update; without Omarchy there is no such hook, so run it here.
 u="$HOME/.config/agents/bin/update-agent-skills"
-if [ ! -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] && [ -x "$u" ]; then run bash "$u"; fi
+if ! "$omarchy" && [ -x "$u" ]; then run bash "$u"; fi

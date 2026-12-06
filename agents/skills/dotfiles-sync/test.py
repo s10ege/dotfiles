@@ -73,11 +73,20 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
         git('commit', '-m', 'Incoming fixture change')
         git('push')
 
+    # A host without Omarchy has no Hyprland: its hyprctl is not usable, so any call fails.
+    headless = base / 'headless-bin'
+    headless.mkdir()
+    for name in ('mise', 'gitleaks'):
+        (headless / name).symlink_to(shims / name)
+    (headless / 'hyprctl').write_text('#!/bin/bash\nprintf "hyprctl (missing)\\n" >> "$CALLS"\nexit 127\n')
+    (headless / 'hyprctl').chmod(0o755)
+
     def apply(ok=True, omarchy=True):
         calls.write_text('')
         target_env = dict(env, HOME=str(b.parent))
         if not omarchy:
-            target_env['OMARCHY_PATH'] = str(base / 'no-omarchy')
+            target_env.update(OMARCHY_PATH=str(base / 'no-omarchy'),
+                              PATH=str(headless) + ':' + env['PATH'])
         result = run(['bash', str(b / 'agents/skills/dotfiles-sync/apply.sh')], b,
                      target_env, ok)
         return calls.read_text().splitlines(), result
@@ -143,7 +152,12 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     # Without Omarchy there is no post-update hook, so apply runs the skill updater itself.
     (a / 'hypr/bindings.conf').write_text('# Linux reload again\n')
     publish(['hypr/bindings.conf'])
-    assert apply(omarchy=False)[0] == ['hyprctl reload', 'update-agent-skills']
+    assert apply(omarchy=False)[0] == ['update-agent-skills']  # No Hyprland reload without Omarchy.
+    (a / 'hypr/bindings.conf').write_text('# Linux reload, link and mise\n')
+    (a / 'mise/config.toml').write_text('[tools]\nexample = "2"\n')
+    (a / 'bash/example').write_text('approved\n')
+    publish(['hypr/bindings.conf', 'mise/config.toml', 'bash/example'])
+    assert apply(omarchy=False)[0] == ['link', 'mise install', 'update-agent-skills']
 
     # NUL parsing, deletion and cross-directory rename select both sides.
     newline = a / 'agents' / 'new\nfile.md'
@@ -182,6 +196,8 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     assert (home / '.claude/skills/existing').resolve() == home / '.agents/skills/existing'
     assert 'trust_level' in (home / '.codex/config.toml').read_text()
     run(['bash', str(repo / 'link.sh')], repo, link_env)  # Idempotent.
+    hook = repo / 'omarchy/hooks/post-update.d/update-agent-skills.hook'
+    assert hook.is_symlink(), 'Omarchy host gets the post-update hook'
     shared = home / '.agents/skills/dotfiles-sync'
     shared.unlink()
     shared.mkdir()
@@ -189,4 +205,46 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     result = run(['bash', str(repo / 'link.sh')], repo, link_env)
     assert 'real dir' in result.stdout and (shared / 'keep').is_file()
 
-print('PASS: selected-hunk push protocol, staged/scan gates, two-clone apply, Omarchy routing, failures and isolated linking')
+    # A temporary home without Omarchy: link and bootstrap (installs stubbed) create no Omarchy hook
+    # directory or theme link, and bootstrap installs the no-Omarchy package list as well.
+    def plain_home(name, omarchy):
+        home = base / name
+        repo = home / '.config'
+        for directory in ('codex', 'opencode', 'nvim/lua/plugins'):
+            (repo / directory).mkdir(parents=True)
+        for f in ('link.sh', 'bootstrap.sh', 'packages.txt', 'packages-no-omarchy.txt'):
+            shutil.copy2(ROOT / f, repo / f)
+        (repo / 'codex/config.toml').write_text('[shared]\nenabled = true\n')
+        theme = home / '.local/state/omarchy/current/theme/neovim.lua'
+        theme.parent.mkdir(parents=True)
+        theme.write_text('-- theme\n')  # Stale state must not matter without Omarchy.
+        stubs = home / 'stubs'
+        stubs.mkdir()
+        for tool in ('sudo', 'pacman', 'mise', 'git'):
+            (stubs / tool).write_text(
+                '#!/bin/bash\n'
+                'name=${0##*/}; [ "$name" = sudo ] && exec "$@"\n'
+                'printf "%s %s\\n" "$name" "$*" >> "$HOME/installs"\n'
+                '[ "$name" = pacman ] && cat >> "$HOME/installs"\n'
+                '[ "$name" = git ] && [ "$1" = clone ] && mkdir -p "${@: -1}"\n'
+                'exit 0\n')
+            (stubs / tool).chmod(0o755)
+        omarchy_path = base if omarchy else base / 'no-omarchy'
+        return repo, dict(env, HOME=str(home), PATH=str(stubs) + ':' + env['PATH'],
+                          OMARCHY_PATH=str(omarchy_path))
+
+    repo, plain_env = plain_home('plain', omarchy=False)
+    run(['bash', str(repo / 'bootstrap.sh')], repo, plain_env)
+    installed = (repo.parent / 'installs').read_text()
+    assert 'tailscale' in installed and 'claude-code' in installed and 'yazi' in installed, installed
+    assert not (repo / 'omarchy').exists(), 'no Omarchy hook directory without Omarchy'
+    assert not (repo / 'nvim/lua/plugins/theme.lua').exists(), 'no Omarchy theme link without Omarchy'
+    assert (repo.parent / '.claude/skills').is_dir(), 'link.sh still ran'
+    repo, omarchy_env = plain_home('omarchy-host', omarchy=True)
+    run(['bash', str(repo / 'bootstrap.sh')], repo, omarchy_env)
+    installed = (repo.parent / 'installs').read_text()
+    assert 'yazi' in installed and 'tailscale' not in installed and 'claude-code' not in installed, installed
+    assert (repo / 'omarchy/hooks/post-update.d/update-agent-skills.hook').is_symlink()
+    assert (repo / 'nvim/lua/plugins/theme.lua').is_symlink()
+
+print('PASS: selected-hunk push protocol, staged/scan gates, two-clone apply, Omarchy routing, failures, isolated linking, plain Arch link and bootstrap')

@@ -21,13 +21,16 @@ ln -sfn "$c/agents/bin/firstmate-focus" ~/.local/bin/firstmate-focus
 ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
 ln -sfn "$c/agents/bin/firstmate-upkeep" ~/.local/bin/firstmate-upkeep
 
-# Omarchy theme for nvim; nvim falls back to tokyonight when this link is absent (no Omarchy).
-t="$HOME/.local/state/omarchy/current/theme/neovim.lua"
-[ -e "$t" ] && ln -sfn "$t" "$c/nvim/lua/plugins/theme.lua"
 ln -sfn "$c/agents/bin/scraper-chromium" ~/.local/bin/scraper-chromium
-# Omarchy runs this after each update: fast-forward the skill clones and notify on route stage changes.
-mkdir -p ~/.config/omarchy/hooks/post-update.d
-ln -sfn "$c/agents/bin/update-agent-skills" ~/.config/omarchy/hooks/post-update.d/update-agent-skills.hook
+# Omarchy-only links. Without Omarchy, nvim falls back to tokyonight and /dotfiles-sync apply runs update-agent-skills.
+if [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ]; then
+  # Omarchy theme for nvim.
+  t="$HOME/.local/state/omarchy/current/theme/neovim.lua"
+  [ -e "$t" ] && ln -sfn "$t" "$c/nvim/lua/plugins/theme.lua"
+  # Omarchy runs this after each update: fast-forward the skill clones and notify on route stage changes.
+  mkdir -p ~/.config/omarchy/hooks/post-update.d
+  ln -sfn "$c/agents/bin/update-agent-skills" ~/.config/omarchy/hooks/post-update.d/update-agent-skills.hook
+fi
 
 # Codex rewrites config.toml with machine state (project trust, hook hashes, notices).
 # ~/.codex/config.toml is a real, untracked file: the tracked base plus the machine tables Codex already wrote.

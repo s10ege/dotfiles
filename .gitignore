@@ -5,6 +5,7 @@
 !/CHEATSHEET.md
 !/justfile
 !/packages.txt
+!/packages-no-omarchy.txt
 !/bootstrap.sh
 !/link.sh
 !/.no-mistakes.yaml

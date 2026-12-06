@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# New-machine setup for Omarchy (Arch). Safe to rerun.
+# New-machine setup for Arch, with or without Omarchy. Safe to rerun.
 # Usage: ./bootstrap.sh [--link-only]
 set -euo pipefail
 c=$(cd "$(dirname "$0")" && pwd -P)
 
 if [ "${1:-}" != "--link-only" ]; then
-  grep -vE '^[[:space:]]*(#|$)' "$c/packages.txt" | sudo pacman -S --needed -
+  # Without Omarchy (a headless agent host) packages-no-omarchy.txt adds the agent toolchain.
+  lists=("$c/packages.txt")
+  [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] || lists+=("$c/packages-no-omarchy.txt")
+  grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}" | sudo pacman -S --needed -
 
   # No Omarchy: mise is not preinstalled.
   if ! command -v mise >/dev/null; then

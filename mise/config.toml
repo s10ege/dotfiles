@@ -17,6 +17,9 @@ uv = "latest"            # mise installs pipx: packages with uv
 "aqua:junegunn/fzf" = "latest"
 ffmpeg = "latest"
 "github:anthropics/anthropic-cli" = "latest"
+# firstmate remote-host requirements (docs/remote-secondmates.md): a plain Arch host gets both from here
+"npm:tasks-axi" = "latest"
+"github:kunchenguid/treehouse" = "latest"
 node = "26.14.0"
 
 [settings.upgrade]
