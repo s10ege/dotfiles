@@ -39,3 +39,4 @@
 *.bak
 *.bak.*
 .pre-dotfiles-backup-*/
+__pycache__/
