@@ -14,7 +14,12 @@ state=$HOME/.local/state/vps-update
 mkdir -p "$state"
 # One run at a time: the second would fail on pacman's own lock and be reported as a failed update.
 exec 9>"$state/lock"
-flock -w 1800 9 || { echo "vps-update: another run still holds the lock" >&2; exit 1; }
+if ! flock -n 9; then
+  echo "vps-update: waiting for the run in progress" >&2
+  flock -w 1800 9 || { echo "vps-update: another run still holds the lock" >&2; exit 1; }
+fi
+# Taken after the lock, so a waiting run never clobbers the holder's result. A run that dies leaves this line, not the last ok.
+printf '%s failed: run did not finish\n' "$(date -Is)" > "$state/last.txt"
 
 fail=()
 step() { local n=$1; shift; echo "== $n"; "$@" || fail+=("$n"); }
@@ -37,20 +42,27 @@ upgrade_packages() {
 
 step pacman upgrade_packages
 step mise mise upgrade
-step skills bash "$c/agents/bin/update-agent-skills"
+# update-agent-skills always exits 0 and reports a clone it skipped or left alone only as text.
+skills() { local out; out=$(bash "$c/agents/bin/update-agent-skills" 2>&1); printf '%s\n' "$out"; ! grep -qE 'left alone|skipped' <<<"$out"; }
+step skills skills
 
 # The running kernel's modules are gone after its package upgrade: only a reboot fixes that.
 reboot=false
 [ -d "${MODULES_DIR:-/usr/lib/modules}/$(uname -r)" ] || reboot=true
 # The upgrade may leave a running server on the old binary. firstmate's doctor repairs that only through launchd
 # (macOS), so here it is reported and the owner restarts it when idle.
-stale=false
-herdr --session fm-remote status 2>/dev/null | grep -qE '(server_binary_stale|restart_needed): yes' && stale=true
+stale=false; unreadable=false
+if status=$(herdr --session fm-remote status 2>/dev/null); then
+  grep -qE '(server_binary_stale|restart_needed): yes' <<<"$status" && stale=true
+elif pgrep -f '^herdr server --session fm-remote' >/dev/null; then
+  unreadable=true   # a server runs but its status cannot be read: exactly when a version mismatch would show
+fi
 
 result=ok
 [ ${#fail[@]} = 0 ] || result="failed: ${fail[*]}"
 $reboot && result="$result; reboot needed"
 $stale && result="$result; fm-remote herdr stale, restart when idle"
+$unreadable && result="$result; fm-remote herdr status unreadable"
 printf '%s %s\n' "$(date -Is)" "$result" > "$state/last.txt.tmp" && mv -f "$state/last.txt.tmp" "$state/last.txt"
 echo "vps-update: $result"
 [ ${#fail[@]} = 0 ]

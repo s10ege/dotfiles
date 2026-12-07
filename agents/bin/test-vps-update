@@ -12,17 +12,24 @@ bad() { echo "FAIL $1"; fail=1; }
 mkdir "$t/bin" "$t/home"
 stub() { printf '#!/bin/sh\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 stub sudo 'shift; exec "$@"'
-stub pacman 'echo "pacman $*" >> "$T/calls"; [ -z "${FAIL_PACMAN:-}" ]'
+stub pacman 'echo "pacman $*" >> "$T/calls"; cp "$HOME/.local/state/vps-update/last.txt" "$T/during" 2>/dev/null; [ -z "${FAIL_PACMAN:-}" ]'
 stub mise 'echo "mise $*" >> "$T/calls"; [ -z "${FAIL_MISE:-}" ]'
-stub herdr 'echo "herdr $*" >> "$T/calls"; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
-stub ssh 'echo "ssh $*" >> "$T/calls"; case "$*" in *last.txt*) [ -z "${SSH_DOWN:-}" ] && cat "$T/peer-last-source";; *) [ -z "${SSH_DOWN:-}" ];; esac'
+stub pgrep '[ -n "${FM_SERVER:-}" ]'
+stub herdr 'echo "herdr $*" >> "$T/calls"; [ -z "${FAIL_HERDR:-}" ] || exit 1; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
+# SSH_DOWN: ssh cannot connect (exit 255, message on stderr). RUN_FAILS: the remote unit ends failed.
+stub ssh 'echo "ssh $*" >> "$T/calls"; [ -z "${SSH_DOWN:-}" ] || { echo "ssh: connect to host failed" >&2; exit 255; }; case "$*" in *last.txt*) cat "$T/peer-last-source";; *) [ -z "${RUN_FAILS:-}" ];; esac'
 mkdir "$t/modules"   # fake /usr/lib/modules
 mkdir "$t/modules/$(uname -r)"
 
 export T=$t HOME=$t/home OMARCHY_PATH=$t/none MODULES_DIR=$t/modules PATH="$t/bin:$PATH"
 last="$HOME/.local/state/vps-update/last.txt"
 run() { rm -f "$t/calls" "$last"; "$here/vps-update" "$@" >"$t/out" 2>&1; }
-# update-agent-skills runs for real against the empty HOME: no clones, so it only reports and exits 0.
+# update-agent-skills runs for real against fixture clones (a bare upstream and a clone each), so the skills step is ok.
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+git init -q --bare "$t/up.git"; git clone -q "$t/up.git" "$t/up" 2>/dev/null
+echo a > "$t/up/f"; git -C "$t/up" add f; git -C "$t/up" commit -qm init; git -C "$t/up" push -q origin HEAD:main 2>/dev/null
+for r in skills fm; do git clone -q -b main "$t/up.git" "$t/$r" 2>/dev/null; done
+export SKILLS_REPO=$t/skills FIRSTMATE_REPO=$t/fm STAGE_LIST=$t/stages
 
 # 1 default run: herdr held back, both lists installed, one ok line
 run
@@ -55,39 +62,85 @@ grep -q 'fm-remote herdr stale, restart when idle' "$last" && grep -q '^herdr --
 # 6 bad argument
 "$here/vps-update" --bogus >/dev/null 2>&1; [ $? = 2 ] && ok "bad argument refused" || bad "bad argument refused"
 
+# 7 the previous result is replaced once the run starts, so a run that never finishes is not read as ok
+run
+echo "2026-12-06T04:00:00+00:00 ok" > "$last"
+"$here/vps-update" >"$t/out" 2>&1
+grep -q ' failed: run did not finish$' "$t/during" && grep -qE ' ok$' "$last" && ok "mid-run last.txt says the run did not finish, then ok" || bad "mid-run last.txt says the run did not finish, then ok"
+
+# 8 a run waiting on the lock says so
+( flock 9; sleep 1 ) 9>"$HOME/.local/state/vps-update/lock" &
+sleep 0.3
+"$here/vps-update" >"$t/out" 2>&1
+wait
+grep -q 'waiting for the run in progress' "$t/out" && ok "lock wait is announced" || bad "lock wait is announced"
+
+# 9 skills step: a clone that is skipped or left alone fails the run
+SKILLS_REPO=$t/nonexistent run
+grep -qE ' failed: skills$' "$last" && ok "skipped skill clone reported as failed" || bad "skipped skill clone reported as failed"
+echo x >> "$t/fm/f"
+run
+grep -qE ' failed: skills$' "$last" && ok "left-alone skill clone reported as failed" || bad "left-alone skill clone reported as failed"
+git -C "$t/fm" checkout -q f
+
+# 10 herdr status unreadable while the fm-remote server runs is reported; with no server it is not
+FAIL_HERDR=1 FM_SERVER=1 run
+grep -q 'fm-remote herdr status unreadable' "$last" && ok "unreadable herdr status reported with a server running" || bad "unreadable herdr status reported with a server running"
+FAIL_HERDR=1 run
+grep -qE ' ok$' "$last" && ok "no server, no complaint" || bad "no server, no complaint"
+
 # update-peer
 peerfile="$HOME/.config/agents/local/peer"; cache="$HOME/.local/state/vps-update/peer-last.txt"
 mkdir -p "$(dirname "$peerfile")"
 peer() { rm -f "$t/calls"; "$here/update-peer" "$@" >"$t/out" 2>&1; }
 
-# 7 no peer file: silent, no ssh (the VM)
-peer; [ ! -s "$t/out" ] && [ ! -e "$t/calls" ] && ok "no peer file: nothing happens" || bad "no peer file: nothing happens"
+# 11 no peer file: hook mode says so in one line, --status stays silent, no ssh either way (the VM)
+peer; [ "$(grep -c . "$t/out")" = 1 ] && grep -q 'no peer' "$t/out" && [ ! -e "$t/calls" ] && ok "hook mode: missing peer file reported" || bad "hook mode: missing peer file reported"
+peer --status; [ ! -s "$t/out" ] && [ ! -e "$t/calls" ] && ok "status mode: missing peer file silent" || bad "status mode: missing peer file silent"
 
-# 8 invalid peer is refused, never passed to ssh
+# 12 invalid peer is refused, never passed to ssh
 printf '%s\n' '-oProxyCommand=x' > "$peerfile"
 peer; grep -q 'must hold one' "$t/out" && [ ! -e "$t/calls" ] && ok "invalid peer refused" || bad "invalid peer refused"
 printf '%s\n%s\n' home-vps extra > "$peerfile"
 peer; [ ! -e "$t/calls" ] && ok "two-line peer refused" || bad "two-line peer refused"
 
-# 9 hook mode: vps-update --herdr over ssh with a timeout, then the cache refresh
+# 13 hook mode: starts the herdr unit on the peer (so the run outlives the SSH channel), refreshes the cache, prints the result line
 printf '%s\n' home-vps > "$peerfile"
-echo '2026-12-07T04:00:00+00:00 ok' > "$t/peer-last-source"
+echo "$(date -Is) ok" > "$t/peer-last-source"
 peer
-grep -q '^ssh .*ConnectTimeout=5.* home-vps .*vps-update.* --herdr' "$t/calls" && [ -s "$cache" ] && ok "hook runs update with herdr, refreshes cache" || bad "hook runs update with herdr, refreshes cache"
+grep -q "^ssh .*ConnectTimeout=5.* home-vps sudo -n systemctl start vps-update-herdr.service" "$t/calls" && ! grep -q 'agents/bin/vps-update' "$t/calls" && ok "hook starts the herdr unit" || bad "hook starts the herdr unit"
+[ -s "$cache" ] && [ "$(grep -c . "$t/out")" = 1 ] && grep -q "home-vps: .* ok$" "$t/out" && ok "hook prints the remote result line" || bad "hook prints the remote result line"
 
-# 10 offline: one line, exit 0, previous cache kept
+# 14 the unit ends failed: still the remote's own result line, not a guess
+echo "$(date -Is) failed: mise" > "$t/peer-last-source"
+RUN_FAILS=1 peer
+[ "$(grep -c . "$t/out")" = 1 ] && grep -q 'failed: mise' "$t/out" && ok "failed unit: remote result line printed" || bad "failed unit: remote result line printed"
+
+# 15 offline: one line (not ssh's own message), no second ssh for the refresh, previous cache kept
+echo "$(date -Is) ok" > "$cache"
 SSH_DOWN=1 peer
-[ "$(grep -c . "$t/out")" = 1 ] && grep -q 'not updated' "$t/out" && grep -q ' ok$' "$cache" && ok "offline: one line, cache kept" || bad "offline: one line, cache kept"
+[ "$(grep -c . "$t/out")" = 1 ] && grep -q 'offline' "$t/out" && ! grep -q 'connect to host' "$t/out" && [ "$(grep -c '^ssh' "$t/calls")" = 1 ] && grep -q ' ok$' "$cache" && ok "offline: one line, one ssh, cache kept" || bad "offline: one line, one ssh, cache kept"
 
-# 11 status: silent when ok, one line when not (fresh cache, so no background ssh)
+# 16 status: silent when ok, one line when not (fresh cache, so no background ssh)
+echo "$(date -Is) ok" > "$cache"
 peer --status; [ ! -s "$t/out" ] && ok "status silent when ok" || bad "status silent when ok"
 echo '2026-12-07T04:00:00+00:00 failed: pacman; reboot needed' > "$cache"
 peer --status; [ "$(grep -c . "$t/out")" = 1 ] && grep -q '^home-vps: .*failed: pacman; reboot needed' "$t/out" && ok "status prints one line when failed" || bad "status prints one line when failed"
 [ ! -e "$t/calls" ] && ok "fresh cache: no ssh" || bad "fresh cache: no ssh"
 
-# 12 stale cache refreshes in the background, and the status call does not wait for it
+# 17 an ok line older than two days is shown: runs may have stopped happening
+echo "$(date -Is -d '3 days ago') ok" > "$cache"
+peer --status; [ "$(grep -c . "$t/out")" = 1 ] && grep -q 'older than 2 days' "$t/out" && ok "status prints an old ok line" || bad "status prints an old ok line"
+
+# 18 bytes the VM controls never reach the terminal as control characters
+printf '2026-12-07T04:00:00+00:00 failed: x\033]52;c;AAAA\007\033[2J\n' > "$cache"
+peer --status
+grep -q 'failed: x' "$t/out" && ! LC_ALL=C grep -q '[^[:print:]]' <(tr -d '\n' < "$t/out") && ok "control characters stripped from the VM line" || bad "control characters stripped from the VM line"
+
+# 19 stale cache refreshes in the background, and the status call does not wait for it
+echo '2026-12-07T04:00:00+00:00 failed: pacman' > "$cache"
 touch -d '2 hours ago' "$cache"
-echo '2026-12-08T04:00:00+00:00 ok' > "$t/peer-last-source"
+echo "$(date -Is) ok" > "$t/peer-last-source"
 peer --status
 for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q ' ok$' "$cache" && break; sleep 0.2; done
 grep -q 'home-vps: .*failed' "$t/out" && grep -q ' ok$' "$cache" && ok "old cache: shown once, refreshed in background" || bad "old cache: shown once, refreshed in background"

@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # Install the daily vps-update timer on a host without Omarchy (bootstrap.sh runs it). Safe to rerun.
 # System units, not user units: linger is off on the VM, so a user timer would not fire while nobody is logged in.
-# The service runs as this user (vps-update uses `sudo -n pacman`, passwordless there) so mise and the skill clones
+# The services run as this user (vps-update uses `sudo -n pacman`, passwordless there) so mise and the skill clones
 # need no second code path. Units point at ~/.config, the repo's home on every host; rerun this if that moves.
+# Two services: vps-update (the timer's, herdr held back) and vps-update-herdr (started over SSH by the laptop's
+# update-peer hook), so that run belongs to systemd and survives a dropped SSH channel.
 set -euo pipefail
-sudo tee /etc/systemd/system/vps-update.service >/dev/null <<UNIT
+# unit <name> <description> <args>
+unit() {
+  sudo tee "/etc/systemd/system/$1.service" >/dev/null <<UNIT
 [Unit]
-Description=Daily package and tool upgrade (herdr held back)
+Description=$2
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
 User=$(id -un)
-ExecStart=$HOME/.config/agents/bin/vps-update
+ExecStart=$HOME/.config/agents/bin/vps-update$3
+# pacman handles SIGINT at a safe point; SIGTERM would kill it mid-transaction.
+KillSignal=SIGINT
 # Agent sessions share this box.
 Nice=10
 TimeoutStartSec=2h
 UNIT
+}
+unit vps-update "Daily package and tool upgrade (herdr held back)" ""
+unit vps-update-herdr "Package and tool upgrade with herdr (started by the laptop's Omarchy update)" " --herdr"
 sudo tee /etc/systemd/system/vps-update.timer >/dev/null <<'UNIT'
 [Unit]
 Description=Daily package and tool upgrade

@@ -2,7 +2,7 @@
 # Fast-forward the Matt Pocock skills and firstmate clones. Never merges, rebases or discards:
 # a clone with local changes or a diverged branch is left alone and reported.
 # When files of a stage that route uses change, append old/new commits and files to the list
-# and send one desktop notification. Runs as an Omarchy post-update hook and from dotfiles-sync (no Omarchy).
+# and send one desktop notification. Runs as an Omarchy post-update hook and, without Omarchy, from dotfiles-sync and vps-update.
 # Env overrides exist for tests.
 set -u
 
