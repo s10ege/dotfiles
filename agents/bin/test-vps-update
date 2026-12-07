@@ -15,13 +15,15 @@ stub sudo 'shift; exec "$@"'
 stub pacman 'echo "pacman $*" >> "$T/calls"; cp "$HOME/.local/state/vps-update/last.txt" "$T/during" 2>/dev/null; [ -z "${FAIL_PACMAN:-}" ]'
 stub mise 'echo "mise $*" >> "$T/calls"; [ -z "${FAIL_MISE:-}" ]'
 stub herdr 'echo "herdr $*" >> "$T/calls"; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
-# SSH_DOWN: ssh cannot connect (exit 255, message on stderr). NOT_STARTED: sudo refuses, so the unit never runs and
-# last.txt keeps what it held. Otherwise the unit runs and writes "<now> $RESULT" to last.txt; RUN_FAILS: it ends failed.
+# SSH_DOWN: ssh cannot connect (exit 255, message on stderr). The start command prints the peer's clock (VM_CLOCK, a
+# date -d offset such as "-1 hour"), then: NOT_STARTED: sudo refuses, so the unit never runs and last.txt keeps what it
+# held. Otherwise the unit runs and writes "<peer now> $RESULT" to last.txt; RUN_FAILS: it ends failed.
 stub ssh 'echo "ssh $*" >> "$T/calls"; [ -z "${SSH_DOWN:-}" ] || { echo "ssh: connect to host failed" >&2; exit 255; }
 case "$*" in
   *last.txt*) cat "$T/peer-last-source";;
-  *) [ -z "${NOT_STARTED:-}" ] || { echo "sudo: a password is required" >&2; exit 1; }
-     echo "$(date -Is) ${RESULT:-ok}" > "$T/peer-last-source"; [ -z "${RUN_FAILS:-}" ];;
+  *) date -d "${VM_CLOCK:-now}" +%s
+     [ -z "${NOT_STARTED:-}" ] || { echo "sudo: a password is required"; exit 1; }
+     echo "$(date -Is -d "${VM_CLOCK:-now}") ${RESULT:-ok}" > "$T/peer-last-source"; [ -z "${RUN_FAILS:-}" ];;
 esac'
 mkdir "$t/modules"   # fake /usr/lib/modules
 mkdir "$t/modules/$(uname -r)"
@@ -106,7 +108,7 @@ peer; [ ! -e "$t/calls" ] && ok "two-line peer refused" || bad "two-line peer re
 # 12 hook mode: starts the herdr unit on the peer (so the run outlives the SSH channel), refreshes the cache, prints the result line
 printf '%s\n' home-vps > "$peerfile"
 peer
-grep -q "^ssh .*ConnectTimeout=5.* home-vps sudo -n systemctl start vps-update-herdr.service" "$t/calls" && ! grep -q 'agents/bin/vps-update' "$t/calls" && ok "hook starts the herdr unit" || bad "hook starts the herdr unit"
+grep -q "^ssh .*ConnectTimeout=5.* home-vps date +%s; sudo -n systemctl start vps-update-herdr.service" "$t/calls" && ! grep -q 'agents/bin/vps-update' "$t/calls" && ok "hook starts the herdr unit" || bad "hook starts the herdr unit"
 [ -s "$cache" ] && [ "$(grep -c . "$t/out")" = 1 ] && grep -q "home-vps: .* ok$" "$t/out" && ok "hook prints the remote result line" || bad "hook prints the remote result line"
 
 # 13 the unit ends failed: still the remote's own result line, not a guess
@@ -120,6 +122,10 @@ grep -q 'home-vps: the herdr run did not start' "$t/out" && grep -q 'a password 
 rm "$t/peer-last-source"
 NOT_STARTED=1 peer
 grep -q 'could not be read' "$t/out" && grep -q 'a password is required' "$t/out" && ! grep -q 'ran the update' "$t/out" && ok "unit not started, no last.txt: peer's error shown" || bad "unit not started, no last.txt: peer's error shown"
+
+# the peer's clock runs an hour behind the laptop's: a run that started is still this run, not "did not start"
+VM_CLOCK='-1 hour' peer
+[ "$(grep -c . "$t/out")" = 1 ] && grep -q "home-vps: .* ok$" "$t/out" && ok "peer clock behind: result line printed" || bad "peer clock behind: result line printed"
 
 # 15 offline: one line (not ssh's own message), no second ssh for the refresh, previous cache kept
 echo "$(date -Is) ok" > "$cache"

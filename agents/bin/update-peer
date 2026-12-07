@@ -51,11 +51,12 @@ fi
 
 # Blocks until the unit finishes (a full upgrade, up to a couple of minutes). 255 is ssh itself failing: offline, or the
 # link dropped, in which case the run goes on there and the next Omarchy update retries. Otherwise last.txt says what
-# happened, unless its line is older than this call: then the unit never started (sudo or systemctl refused) and the
-# line belongs to an earlier run. Any other failure also shows the peer's own error.
-start=$(date +%s)
-err=$(ssh "${ssh_opts[@]}" -o ServerAliveInterval=30 "$peer" 'sudo -n systemctl start vps-update-herdr.service' 2>&1)
+# happened, unless its line is older than this call by the peer's clock: then the unit never started (sudo or systemctl
+# refused) and the line belongs to an earlier run. Any other failure also shows the peer's own error.
+out=$(ssh "${ssh_opts[@]}" -o ServerAliveInterval=30 "$peer" 'date +%s; sudo -n systemctl start vps-update-herdr.service 2>&1' 2>/dev/null)
 rc=$?
+start=$(head -n 1 <<<"$out")
+err=$(tail -n +2 <<<"$out")
 if [ $rc = 255 ]; then
   echo "update-peer: $peer offline or connection lost; a started run goes on there, the next Omarchy update retries"
   exit 0
@@ -64,10 +65,10 @@ if ! refresh; then
   echo "update-peer: $peer: the herdr run's result could not be read"
 else
   line=$(clean <"$cache")
-  if [ "$(date -d "${line%% *}" +%s 2>/dev/null || echo 0)" -lt "$start" ]; then
-    echo "update-peer: $peer: the herdr run did not start"
-  else
+  if [ "$(date -d "${line%% *}" +%s 2>/dev/null || echo 0)" -ge "$start" ] 2>/dev/null; then
     echo "update-peer: $peer: $line"
+  else
+    echo "update-peer: $peer: the herdr run did not start"
   fi
 fi
 [ $rc = 0 ] || [ -z "$err" ] || LC_ALL=C tr -cd '[:print:]\n' <<<"$err" | sed 's/^/update-peer: /'
