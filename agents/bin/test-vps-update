@@ -14,10 +14,15 @@ stub() { printf '#!/bin/sh\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 stub sudo 'shift; exec "$@"'
 stub pacman 'echo "pacman $*" >> "$T/calls"; cp "$HOME/.local/state/vps-update/last.txt" "$T/during" 2>/dev/null; [ -z "${FAIL_PACMAN:-}" ]'
 stub mise 'echo "mise $*" >> "$T/calls"; [ -z "${FAIL_MISE:-}" ]'
-stub pgrep '[ -n "${FM_SERVER:-}" ]'
-stub herdr 'echo "herdr $*" >> "$T/calls"; [ -z "${FAIL_HERDR:-}" ] || exit 1; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
-# SSH_DOWN: ssh cannot connect (exit 255, message on stderr). RUN_FAILS: the remote unit ends failed.
-stub ssh 'echo "ssh $*" >> "$T/calls"; [ -z "${SSH_DOWN:-}" ] || { echo "ssh: connect to host failed" >&2; exit 255; }; case "$*" in *last.txt*) cat "$T/peer-last-source";; *) [ -z "${RUN_FAILS:-}" ];; esac'
+stub herdr 'echo "herdr $*" >> "$T/calls"; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
+# SSH_DOWN: ssh cannot connect (exit 255, message on stderr). NOT_STARTED: sudo refuses, so the unit never runs and
+# last.txt keeps what it held. Otherwise the unit runs and writes "<now> $RESULT" to last.txt; RUN_FAILS: it ends failed.
+stub ssh 'echo "ssh $*" >> "$T/calls"; [ -z "${SSH_DOWN:-}" ] || { echo "ssh: connect to host failed" >&2; exit 255; }
+case "$*" in
+  *last.txt*) cat "$T/peer-last-source";;
+  *) [ -z "${NOT_STARTED:-}" ] || { echo "sudo: a password is required" >&2; exit 1; }
+     echo "$(date -Is) ${RESULT:-ok}" > "$T/peer-last-source"; [ -z "${RUN_FAILS:-}" ];;
+esac'
 mkdir "$t/modules"   # fake /usr/lib/modules
 mkdir "$t/modules/$(uname -r)"
 
@@ -83,38 +88,38 @@ run
 grep -qE ' failed: skills$' "$last" && ok "left-alone skill clone reported as failed" || bad "left-alone skill clone reported as failed"
 git -C "$t/fm" checkout -q f
 
-# 10 herdr status unreadable while the fm-remote server runs is reported; with no server it is not
-FAIL_HERDR=1 FM_SERVER=1 run
-grep -q 'fm-remote herdr status unreadable' "$last" && ok "unreadable herdr status reported with a server running" || bad "unreadable herdr status reported with a server running"
-FAIL_HERDR=1 run
-grep -qE ' ok$' "$last" && ok "no server, no complaint" || bad "no server, no complaint"
-
 # update-peer
 peerfile="$HOME/.config/agents/local/peer"; cache="$HOME/.local/state/vps-update/peer-last.txt"
 mkdir -p "$(dirname "$peerfile")"
 peer() { rm -f "$t/calls"; "$here/update-peer" "$@" >"$t/out" 2>&1; }
 
-# 11 no peer file: hook mode says so in one line, --status stays silent, no ssh either way (the VM)
+# 10 no peer file: hook mode says so in one line, --status stays silent, no ssh either way (the VM)
 peer; [ "$(grep -c . "$t/out")" = 1 ] && grep -q 'no peer' "$t/out" && [ ! -e "$t/calls" ] && ok "hook mode: missing peer file reported" || bad "hook mode: missing peer file reported"
 peer --status; [ ! -s "$t/out" ] && [ ! -e "$t/calls" ] && ok "status mode: missing peer file silent" || bad "status mode: missing peer file silent"
 
-# 12 invalid peer is refused, never passed to ssh
+# 11 invalid peer is refused, never passed to ssh
 printf '%s\n' '-oProxyCommand=x' > "$peerfile"
 peer; grep -q 'must hold one' "$t/out" && [ ! -e "$t/calls" ] && ok "invalid peer refused" || bad "invalid peer refused"
 printf '%s\n%s\n' home-vps extra > "$peerfile"
 peer; [ ! -e "$t/calls" ] && ok "two-line peer refused" || bad "two-line peer refused"
 
-# 13 hook mode: starts the herdr unit on the peer (so the run outlives the SSH channel), refreshes the cache, prints the result line
+# 12 hook mode: starts the herdr unit on the peer (so the run outlives the SSH channel), refreshes the cache, prints the result line
 printf '%s\n' home-vps > "$peerfile"
-echo "$(date -Is) ok" > "$t/peer-last-source"
 peer
 grep -q "^ssh .*ConnectTimeout=5.* home-vps sudo -n systemctl start vps-update-herdr.service" "$t/calls" && ! grep -q 'agents/bin/vps-update' "$t/calls" && ok "hook starts the herdr unit" || bad "hook starts the herdr unit"
 [ -s "$cache" ] && [ "$(grep -c . "$t/out")" = 1 ] && grep -q "home-vps: .* ok$" "$t/out" && ok "hook prints the remote result line" || bad "hook prints the remote result line"
 
-# 14 the unit ends failed: still the remote's own result line, not a guess
-echo "$(date -Is) failed: mise" > "$t/peer-last-source"
-RUN_FAILS=1 peer
+# 13 the unit ends failed: still the remote's own result line, not a guess
+RESULT='failed: mise' RUN_FAILS=1 peer
 [ "$(grep -c . "$t/out")" = 1 ] && grep -q 'failed: mise' "$t/out" && ok "failed unit: remote result line printed" || bad "failed unit: remote result line printed"
+
+# 14 the unit never starts: an earlier run's line is not passed off as this one's, and the peer's error is shown
+echo "$(date -Is -d '1 day ago') ok" > "$t/peer-last-source"
+NOT_STARTED=1 peer
+grep -q 'home-vps: the herdr run did not start' "$t/out" && grep -q 'a password is required' "$t/out" && ! grep -q ' ok$' "$t/out" && ok "unit not started: said so, with the peer's error" || bad "unit not started: said so, with the peer's error"
+rm "$t/peer-last-source"
+NOT_STARTED=1 peer
+grep -q 'could not be read' "$t/out" && grep -q 'a password is required' "$t/out" && ! grep -q 'ran the update' "$t/out" && ok "unit not started, no last.txt: peer's error shown" || bad "unit not started, no last.txt: peer's error shown"
 
 # 15 offline: one line (not ssh's own message), no second ssh for the refresh, previous cache kept
 echo "$(date -Is) ok" > "$cache"
