@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Laptop side of the VM update (peer = agents/local/peer, as for /dotfiles-sync).
+# No argument (Omarchy post-update hook): run vps-update --herdr on the peer over SSH, so herdr moves with the laptop's.
+# --status (bash/bashrc, interactive shells): print ONE line only when the peer's last run failed, needs a reboot or
+# left herdr stale. Reads a local cache and refreshes it in the background, so opening a terminal never waits on SSH.
+set -u
+f=$HOME/.config/agents/local/peer
+[ -r "$f" ] || exit 0   # not the laptop, or no peer set up
+mapfile -t lines <"$f"
+# Data, never sourced; the same rule as /dotfiles-sync step 6.
+if [ ${#lines[@]} != 1 ] || [[ ! ${lines[0]} =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*(@[A-Za-z0-9._-]+)?$ ]]; then
+  echo "update-peer: $f must hold one user@host or SSH alias" >&2; exit 0
+fi
+peer=${lines[0]}
+cache=$HOME/.local/state/vps-update/peer-last.txt
+ssh_opts=(-o ConnectTimeout=5 -o BatchMode=yes)
+
+refresh() {
+  mkdir -p "$(dirname "$cache")"
+  if ssh "${ssh_opts[@]}" "$peer" 'cat "$HOME/.local/state/vps-update/last.txt"' >"$cache.tmp" 2>/dev/null; then
+    mv -f "$cache.tmp" "$cache"
+  else
+    rm -f "$cache.tmp"
+  fi
+}
+
+if [ "${1:-}" = --status ]; then
+  # Cache newer than ten minutes: no ssh. Otherwise refresh detached, for the next terminal.
+  [ -n "$(find "$cache" -mmin -10 2>/dev/null)" ] || { refresh </dev/null >/dev/null 2>&1 & }
+  # An ok line is "<timestamp> ok" exactly; anything else is worth one line.
+  [ -r "$cache" ] && ! grep -qE '^[^ ]+ ok$' "$cache" && echo "$peer: $(cat "$cache")"
+  exit 0
+fi
+
+# Offline or failed: one line here, and the next Omarchy update retries.
+ssh "${ssh_opts[@]}" -o ServerAliveInterval=30 "$peer" '"$HOME/.config/agents/bin/vps-update" --herdr' \
+  || echo "update-peer: $peer not updated (offline or the run failed); the next Omarchy update retries" >&2
+refresh
+exit 0

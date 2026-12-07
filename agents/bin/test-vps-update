@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Tests for vps-update and update-peer with pacman, sudo, mise, herdr and ssh stubbed on PATH.
+# Run: agents/bin/test-vps-update
+set -u
+here=$(cd "$(dirname "$0")" && pwd -P)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+
+# Stubs record their arguments; env switches make one fail. sudo -n runs the command that follows.
+mkdir "$t/bin" "$t/home"
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+stub sudo 'shift; exec "$@"'
+stub pacman 'echo "pacman $*" >> "$T/calls"; [ -z "${FAIL_PACMAN:-}" ]'
+stub mise 'echo "mise $*" >> "$T/calls"; [ -z "${FAIL_MISE:-}" ]'
+stub herdr 'echo "herdr $*" >> "$T/calls"; printf "update:\n  restart_needed: no\n  server_binary_stale: %s\n" "${HERDR_STALE:-no}"'
+stub ssh 'echo "ssh $*" >> "$T/calls"; case "$*" in *last.txt*) [ -z "${SSH_DOWN:-}" ] && cat "$T/peer-last-source";; *) [ -z "${SSH_DOWN:-}" ];; esac'
+mkdir "$t/modules"   # fake /usr/lib/modules
+mkdir "$t/modules/$(uname -r)"
+
+export T=$t HOME=$t/home OMARCHY_PATH=$t/none MODULES_DIR=$t/modules PATH="$t/bin:$PATH"
+last="$HOME/.local/state/vps-update/last.txt"
+run() { rm -f "$t/calls" "$last"; "$here/vps-update" "$@" >"$t/out" 2>&1; }
+# update-agent-skills runs for real against the empty HOME: no clones, so it only reports and exits 0.
+
+# 1 default run: herdr held back, both lists installed, one ok line
+run
+rc=$?
+grep -q '^pacman -Syu --needed --noconfirm --ignore herdr ' "$t/calls" && ok "pacman -Syu with herdr ignored" || bad "pacman -Syu with herdr ignored"
+grep '^pacman' "$t/calls" | sed 's/--ignore herdr//' | tr ' ' '\n' | grep -qx herdr && bad "herdr not an explicit target" || ok "herdr not an explicit target"
+grep '^pacman' "$t/calls" | tr ' ' '\n' | grep -qx tailscale && grep '^pacman' "$t/calls" | tr ' ' '\n' | grep -qx jq && ok "package lists passed" || bad "package lists passed"
+grep -q '^mise upgrade' "$t/calls" && ok "mise upgrade ran" || bad "mise upgrade ran"
+[ $rc = 0 ] && grep -qE '^[^ ]+ ok$' "$last" && ok "last.txt says ok, exit 0" || bad "last.txt says ok, exit 0"
+
+# 2 --herdr: no ignore, herdr is a target
+run --herdr
+grep '^pacman' "$t/calls" | tr ' ' '\n' | grep -qx herdr && ! grep -q -- '--ignore' "$t/calls" && ok "--herdr includes herdr" || bad "--herdr includes herdr"
+
+# 3 a failing step does not stop the others, and is named
+FAIL_PACMAN=1 run
+rc=$?
+grep -q '^mise upgrade' "$t/calls" && grep -qE ' failed: pacman$' "$last" && [ $rc = 1 ] && ok "pacman failure reported, later steps still run" || bad "pacman failure reported, later steps still run"
+
+# 4 reboot needed when the running kernel's modules are gone
+rmdir "$t/modules/$(uname -r)"
+run
+grep -q '; reboot needed' "$last" && ok "reboot needed reported" || bad "reboot needed reported"
+mkdir "$t/modules/$(uname -r)"
+
+# 5 stale fm-remote server is reported, never touched
+HERDR_STALE=yes run
+grep -q 'fm-remote herdr stale, restart when idle' "$last" && grep -q '^herdr --session fm-remote status' "$t/calls" && ! grep -qE '^herdr .*(stop|restart|handoff)' "$t/calls" && ok "stale server reported only" || bad "stale server reported only"
+
+# 6 bad argument
+"$here/vps-update" --bogus >/dev/null 2>&1; [ $? = 2 ] && ok "bad argument refused" || bad "bad argument refused"
+
+# update-peer
+peerfile="$HOME/.config/agents/local/peer"; cache="$HOME/.local/state/vps-update/peer-last.txt"
+mkdir -p "$(dirname "$peerfile")"
+peer() { rm -f "$t/calls"; "$here/update-peer" "$@" >"$t/out" 2>&1; }
+
+# 7 no peer file: silent, no ssh (the VM)
+peer; [ ! -s "$t/out" ] && [ ! -e "$t/calls" ] && ok "no peer file: nothing happens" || bad "no peer file: nothing happens"
+
+# 8 invalid peer is refused, never passed to ssh
+printf '%s\n' '-oProxyCommand=x' > "$peerfile"
+peer; grep -q 'must hold one' "$t/out" && [ ! -e "$t/calls" ] && ok "invalid peer refused" || bad "invalid peer refused"
+printf '%s\n%s\n' home-vps extra > "$peerfile"
+peer; [ ! -e "$t/calls" ] && ok "two-line peer refused" || bad "two-line peer refused"
+
+# 9 hook mode: vps-update --herdr over ssh with a timeout, then the cache refresh
+printf '%s\n' home-vps > "$peerfile"
+echo '2026-12-07T04:00:00+00:00 ok' > "$t/peer-last-source"
+peer
+grep -q '^ssh .*ConnectTimeout=5.* home-vps .*vps-update.* --herdr' "$t/calls" && [ -s "$cache" ] && ok "hook runs update with herdr, refreshes cache" || bad "hook runs update with herdr, refreshes cache"
+
+# 10 offline: one line, exit 0, previous cache kept
+SSH_DOWN=1 peer
+[ "$(grep -c . "$t/out")" = 1 ] && grep -q 'not updated' "$t/out" && grep -q ' ok$' "$cache" && ok "offline: one line, cache kept" || bad "offline: one line, cache kept"
+
+# 11 status: silent when ok, one line when not (fresh cache, so no background ssh)
+peer --status; [ ! -s "$t/out" ] && ok "status silent when ok" || bad "status silent when ok"
+echo '2026-12-07T04:00:00+00:00 failed: pacman; reboot needed' > "$cache"
+peer --status; [ "$(grep -c . "$t/out")" = 1 ] && grep -q '^home-vps: .*failed: pacman; reboot needed' "$t/out" && ok "status prints one line when failed" || bad "status prints one line when failed"
+[ ! -e "$t/calls" ] && ok "fresh cache: no ssh" || bad "fresh cache: no ssh"
+
+# 12 stale cache refreshes in the background, and the status call does not wait for it
+touch -d '2 hours ago' "$cache"
+echo '2026-12-08T04:00:00+00:00 ok' > "$t/peer-last-source"
+peer --status
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q ' ok$' "$cache" && break; sleep 0.2; done
+grep -q 'home-vps: .*failed' "$t/out" && grep -q ' ok$' "$cache" && ok "old cache: shown once, refreshed in background" || bad "old cache: shown once, refreshed in background"
+
+exit $fail
