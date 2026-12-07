@@ -3,7 +3,7 @@
 # The clone stays untouched upstream code. Its home is a local scratch folder rebuilt here on
 # every start: settings are copied from ~/.config/firstmate (firstmate refuses symlinked memory
 # files), and the project registry comes from each ~/Projects/<name>/docs/agents/route.md.
-# Extra arguments go to claude. Keep it bash 3.2 compatible (macOS).
+# Extra arguments go to claude.
 set -euo pipefail
 export FM_HOME="$HOME/.local/state/firstmate"
 # Never prune branches on its own: the daily check suggests cleanups and the captain approves them.

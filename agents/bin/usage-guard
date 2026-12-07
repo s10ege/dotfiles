@@ -25,12 +25,12 @@ case $h in
 esac
 for v in five reset week wreset; do [ "${!v}" != - ] || printf -v "$v" %s ''; done
 # A stale reading (nothing refreshed it for 10 minutes) is not a reason to block.
-[ $((now - $(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"))) -lt 600 ] || exit 0
+[ $((now - $(stat -c %Y "$f" 2>/dev/null))) -lt 600 ] || exit 0
 # resets_at is epoch seconds or an ISO timestamp.
 epoch() {
   case $1 in
     '') return 1 ;;
-    *[!0-9]*) date -d "$1" +%s 2>/dev/null || date -j -u -f '%Y-%m-%dT%H:%M:%S' "${1%%[.Z+]*}" +%s 2>/dev/null ;;
+    *[!0-9]*) date -d "$1" +%s 2>/dev/null ;;
     *) echo "$1" ;;
   esac
 }
@@ -51,7 +51,7 @@ if [ -n "$root" ] && [ -f "$root/docs/agents/route.md" ]; then
 else
   save="Finish what is in flight, commit work to the task branch (local, no push), and write down where you stopped."
 fi
-at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null || date -r "$reset" '+%H:%M' 2>/dev/null)
+at=$(date -d "@$reset" '+%H:%M' 2>/dev/null || date -d "$reset" '+%H:%M' 2>/dev/null)
 if [ "${week:-0}" -ge 95 ]; then
   echo "route: 7-day usage ${week}%. Hard stop, no auto-resume. Commit WIP to the task branch (local, no push). $save Stop." >&2
   exit 2

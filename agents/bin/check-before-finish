@@ -13,8 +13,7 @@ cmd=$(sed -n 's/^check:[[:space:]]*//p' "$route" | head -1)
 cmd=${cmd#\`}; cmd=${cmd%\`}
 [ -n "$cmd" ] && [ "$cmd" != none ] || exit 0
 [ -n "$(git -C "$root" status --porcelain)" ] || exit 0
-limit=; command -v timeout >/dev/null && limit='timeout 600'
-out=$(cd "$root" && $limit bash -c "$cmd" 2>&1) && exit 0
+out=$(cd "$root" && timeout 600 bash -c "$cmd" 2>&1) && exit 0
 jq -n --arg c "$cmd" --arg o "$(printf '%s' "$out" | tail -n 80)" \
   '{decision: "block", reason: ("route: the check command failed (" + $c + "). Fix the failures, then finish.\n\n" + $o)}'
 exit 0

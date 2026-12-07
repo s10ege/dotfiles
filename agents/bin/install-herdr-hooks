@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Install herdr's agent-state hook scripts for Claude and Codex: bootstrap.sh runs it on a host without
+# Omarchy, `just integrations` runs it on the laptop. The tracked Claude/Codex hooks call these scripts via
+# $HOME; installing straight into ~/.claude and ~/.codex would add a second, absolute-path hook to the tracked files.
+set -euo pipefail
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+mkdir -p "$t/.claude" "$t/.codex"
+HOME=$t herdr integration install claude
+HOME=$t herdr integration install codex
+mkdir -p ~/.claude/hooks ~/.codex
+cp "$t/.claude/hooks/herdr-agent-state.sh" ~/.claude/hooks/
+cp "$t/.codex/herdr-agent-state.sh" ~/.codex/

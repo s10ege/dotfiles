@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Focus and held items for the firstmate session (see "Focus" in firstmate/data/captain.md).
 # State lives in the scratch home $FM_HOME/data; claude/statusline.sh shows `line`.
-# Keep it bash 3.2 compatible (macOS).
 #   set <project>                 focus on a registered project
 #   clear                         no focus: every project's news shows as it arrives
 #   hold <project> <kind> <text>  hold one item; kind is decision, blocked, review or done
