@@ -3,7 +3,8 @@
 # herdr is held back unless --herdr: the laptop attaches to this host's herdr server, and a client/server version
 # mismatch fails every spawn with protocol_mismatch, so herdr moves only when the laptop's update (update-peer) asks.
 # Never reboots and never stops a herdr server; it only reports. Every run writes one line to last.txt.
-# Runs daily from vps-update.timer (install-vps-update-timer) and over SSH from update-peer.
+# Runs daily from vps-update.timer and, with --herdr, from vps-update-herdr.service, which update-peer starts over SSH
+# (both units from install-vps-update-timer).
 set -u
 c=$(cd "$(dirname "$0")/../.." && pwd -P)
 case "${1:-}" in ""|--herdr) ;; *) echo "usage: vps-update [--herdr]" >&2; exit 2 ;; esac
