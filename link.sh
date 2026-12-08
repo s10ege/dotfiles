@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# (Re)create symlinks from agent/home dirs into this repo, and share skills with Claude and Codex.
+# (Re)create symlinks from agent/home dirs into this repo, and share skills with Claude, Codex and Antigravity.
 # Safe to rerun. Called by bootstrap.sh and `just link`.
 set -euo pipefail
 c=$(cd "$(dirname "$0")" && pwd -P)
 
-mkdir -p ~/.claude ~/.codex ~/.pi/agent ~/.no-mistakes ~/.local/bin
+mkdir -p ~/.claude ~/.codex ~/.pi/agent ~/.gemini ~/.no-mistakes ~/.local/bin
 ln -sfn "$c/bash/bashrc"              ~/.bashrc
 ln -sfn "$c/agents/AGENTS.md"         ~/.claude/CLAUDE.md
 ln -sfn "$c/claude/settings.json"     ~/.claude/settings.json
@@ -16,6 +16,8 @@ mkdir -p ~/.codex/rules
 ln -sfn "$c/codex/rules/git-guard.rules" ~/.codex/rules/git-guard.rules
 ln -sfn ../agents/AGENTS.md           "$c/opencode/AGENTS.md"
 ln -sfn "$c/agents/AGENTS.md"         ~/.pi/agent/AGENTS.md
+# Antigravity (App and agy CLI) reads global rules from ~/.gemini/AGENTS.md.
+ln -sfn "$c/agents/AGENTS.md"         ~/.gemini/AGENTS.md
 ln -sfn "$c/no-mistakes/config.yaml"  ~/.no-mistakes/config.yaml
 ln -sfn "$c/agents/bin/firstmate-focus" ~/.local/bin/firstmate-focus
 ln -sfn "$c/agents/bin/firstmate"     ~/.local/bin/firstmate
@@ -50,7 +52,7 @@ fi
 { cat "$c/codex/config.toml"; [ -z "$state" ] || printf '\n%s\n' "$state"; } > "$cfg.tmp"
 mv -f "$cfg.tmp" "$cfg"
 
-mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills
+mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills
 # Repo-owned skills join the shared skill directory; keep third-party skills in place.
 for s in "$c"/agents/skills/*/; do
   [ -d "$s" ] || continue
@@ -62,7 +64,7 @@ done
 for s in ~/.agents/skills/*/; do
   [ -d "$s" ] || continue
   n=$(basename "$s")
-  for d in ~/.claude/skills ~/.codex/skills; do
+  for d in ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills; do
     [ -e "$d/$n" ] && [ ! -L "$d/$n" ] && { echo "skip $d/$n (real dir)"; continue; }
     ln -sfn "$HOME/.agents/skills/$n" "$d/$n"
   done
