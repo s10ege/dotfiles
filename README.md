@@ -8,11 +8,11 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | Path | What |
 |---|---|
 | `bootstrap.sh` | New-machine setup: packages, mise tools, then `link.sh`. `--link-only` skips installs. |
-| `link.sh` | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.no-mistakes`, `~/.local/bin`, `~/.bashrc` and the skill dirs. |
+| `link.sh` | Symlinks into `~/.claude`, `~/.codex`, `~/.pi`, `~/.gemini`, `~/.no-mistakes`, `~/.local/bin`, `~/.bashrc` and the skill dirs. |
 | [`CHEATSHEET.md`](CHEATSHEET.md) | Usage guide: every agent command, skill and hook by when you reach for it, then terminal tools and dotfiles tasks |
-| `agents/skills/` | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude and Codex |
+| `agents/skills/` | Repo-owned skills (`route`, `project-setup`, `git`, `dotfiles-sync`, `vps-run`); linked through `~/.agents/skills` into Claude, Codex and Antigravity |
 | `agents/bin/` | Agent hooks and helpers (see Agent setup). The firstmate launcher and helpers are linked into `~/.local/bin`. |
-| `agents/AGENTS.md` | Global rules for every coding agent. Linked into Claude, Codex, opencode and Pi. |
+| `agents/AGENTS.md` | Global rules for every coding agent. Linked into Claude, Codex, opencode, Pi and Antigravity. |
 | `claude/` | Claude Code `settings.json`, statusline and Bash Git guard |
 | `codex/` | Codex base `config.toml`, `hooks.json` and shared Git guard rules (see Codex config below) |
 | `firstmate/` | firstmate settings in its home layout: `data/captain.md` preferences and `config/` choices. `agents/bin/firstmate` (linked to `~/.local/bin`) copies them into the scratch home `~/.local/state/firstmate`, registers every `~/Projects` clone with a `docs/agents/route.md`, and starts a session in the `~/Projects/firstmate` clone. |
@@ -25,7 +25,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `packages-no-omarchy.txt` | Agent toolchain for a host without Omarchy; `bootstrap.sh` adds it only there |
 | `justfile` | Optional task recipes; `just` comes from mise |
 
-Repo-owned skills live in `agents/skills/`; `link.sh` links each into `~/.agents/skills`, then into both `~/.claude/skills` and `~/.codex/skills`. Existing third-party skills in `~/.agents/skills` stay in place. A real directory with the same name is preserved and reported as skipped.
+Repo-owned skills live in `agents/skills/`; `link.sh` links each into `~/.agents/skills`, then into `~/.claude/skills`, `~/.codex/skills` and `~/.gemini/config/skills` (Antigravity's global skills dir, read by both its App and `agy` CLI). Existing third-party skills in `~/.agents/skills` stay in place. A real directory with the same name is preserved and reported as skipped.
 
 ## New machine
 

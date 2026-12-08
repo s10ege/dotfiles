@@ -1,6 +1,6 @@
 # Global agent instructions
 
-Shared by Claude Code, Codex, opencode and Pi. Source of truth: `~/.config/agents/AGENTS.md` (symlinked into each agent).
+Shared by Claude Code, Codex, opencode, Pi and Antigravity. Source of truth: `~/.config/agents/AGENTS.md` (symlinked into each agent).
 
 ## Writing and commits
 
