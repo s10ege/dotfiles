@@ -95,7 +95,8 @@ A failed ticket moves up one model: Sonnet, Opus, Fable, then `ready-for-human`.
 ### Maintenance
 | Use | What it does | Reach for it when |
 |---|---|---|
-| Update hook | `update-agent-skills` fast-forwards Matt's skills and firstmate after each Omarchy update (no Omarchy: in `/dotfiles-sync apply`) and notifies when a stage route uses changed, listed in `~/.local/state/agent-skills/stage-changes.txt` | the notification names a changed stage: check route's stage map and conflict table |
+| Update hook | `update-agent-skills` fast-forwards Matt's skills and firstmate after each Omarchy update (no Omarchy: in `/dotfiles-sync apply` and the VM's daily `vps-update`) and notifies when a stage route uses changed, listed in `~/.local/state/agent-skills/stage-changes.txt` | the notification names a changed stage: check route's stage map and conflict table |
+| VM update | Daily 04:00 `vps-update.timer` on the VM upgrades pacman, mise and the skill clones with herdr held back; the laptop's Omarchy update runs it with herdr through the `update-peer` hook; a new laptop terminal prints one line when the last run failed, needs a reboot or left herdr stale | that line appears: `ssh home-vps journalctl -u 'vps-update*'`; reboot or restart the herdr server when idle |
 | `/updatefirstmate` | firstmate: pulls the latest firstmate and restarts the running session on it | a firstmate update landed while the chat is open |
 | `/stow` | firstmate: saves what the session learned and fixes stale work records; lasting preferences go in `firstmate/data/captain.md` here, since its home is scratch | before restarting a long firstmate session |
 | Daily check | firstmate, when it starts over a day after the last check: trims `STATUS.md` files over 150 lines, fixes facts in project docs, and lists branches and worktrees to clean up | automatic; approve the cleanup lists |
