@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "lavish-axi",
+            "command": "if command -v lavish-axi >/dev/null 2>&1; then lavish-axi; fi",
             "timeout": 10
           }
         ]
