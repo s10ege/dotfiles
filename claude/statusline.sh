@@ -3,7 +3,7 @@
 #   model | dir  branch | firstmate focus | ctx bar | 5h/7d usage | cost | time | lines
 # Needs a Nerd Font / powerline font for the arrow and icon glyphs.
 input=$(cat)
-LIMIT=275000
+LIMIT=500000
 
 j() { jq -r "$1 // empty" <<<"$input" 2>/dev/null; }
 
