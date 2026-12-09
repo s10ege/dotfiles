@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Upgrade a host without Omarchy (home-vps): pacman -Syu plus both package lists, mise upgrade, skill clones.
+# herdr is held back unless --herdr: the laptop attaches to this host's herdr server, and a client/server version
+# mismatch fails every spawn with protocol_mismatch, so herdr moves only when the laptop's update (update-peer) asks.
+# Never reboots and never stops a herdr server; it only reports. Every run writes one line to last.txt.
+# Runs daily from vps-update.timer and, with --herdr, from vps-update-herdr.service, which update-peer starts over SSH
+# (both units from install-vps-update-timer).
+set -u
+c=$(cd "$(dirname "$0")/../.." && pwd -P)
+case "${1:-}" in ""|--herdr) ;; *) echo "usage: vps-update [--herdr]" >&2; exit 2 ;; esac
+with_herdr=false; [ "${1:-}" = --herdr ] && with_herdr=true
+# A plain SSH command gets no mise; the timer's service gets neither.
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
+state=$HOME/.local/state/vps-update
+mkdir -p "$state"
+# One run at a time: the second would fail on pacman's own lock and be reported as a failed update.
+exec 9>"$state/lock"
+if ! flock -n 9; then
+  echo "vps-update: waiting for the run in progress" >&2
+  flock -w 1800 9 || { echo "vps-update: another run still holds the lock" >&2; exit 1; }
+fi
+# Taken after the lock, so a waiting run never clobbers the holder's result. A run that dies leaves this line, not the last ok.
+printf '%s failed: run did not finish\n' "$(date -Is)" > "$state/last.txt"
+
+fail=()
+step() { local n=$1; shift; echo "== $n"; "$@" || fail+=("$n"); }
+
+upgrade_packages() {
+  local list pkgs ignore=()
+  local lists=("$c/packages.txt")
+  # Same list choice as bootstrap.sh.
+  [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ] || lists+=("$c/packages-no-omarchy.txt")
+  list=$(grep -hvE '^[[:space:]]*(#|$)' "${lists[@]}") || return 1
+  if ! $with_herdr; then
+    # --ignore alone would not do: pacman asks "install anyway?" for an ignored explicit target and --noconfirm says yes.
+    ignore=(--ignore herdr)
+    list=$(printf '%s\n' "$list" | grep -vx herdr)
+  fi
+  mapfile -t pkgs <<<"$list"
+  # One transaction: a full -Syu, never a partial upgrade.
+  sudo -n pacman -Syu --needed --noconfirm "${ignore[@]}" "${pkgs[@]}"
+}
+
+step pacman upgrade_packages
+step mise mise upgrade
+# update-agent-skills always exits 0 and reports a clone it skipped or left alone only as text.
+skills() { local out; out=$(bash "$c/agents/bin/update-agent-skills" 2>&1); printf '%s\n' "$out"; ! grep -qE 'left alone|skipped' <<<"$out"; }
+step skills skills
+
+# The running kernel's modules are gone after its package upgrade: only a reboot fixes that.
+reboot=false
+[ -d "${MODULES_DIR:-/usr/lib/modules}/$(uname -r)" ] || reboot=true
+# The upgrade may leave a running server on the old binary. firstmate's doctor repairs that only through launchd
+# (macOS), so here it is reported and the owner restarts it when idle.
+stale=false
+if status=$(herdr --session fm-remote status 2>/dev/null); then
+  grep -qE '(server_binary_stale|restart_needed): yes' <<<"$status" && stale=true
+fi
+
+result=ok
+[ ${#fail[@]} = 0 ] || result="failed: ${fail[*]}"
+$reboot && result="$result; reboot needed"
+$stale && result="$result; fm-remote herdr stale, restart when idle"
+printf '%s %s\n' "$(date -Is)" "$result" > "$state/last.txt.tmp" && mv -f "$state/last.txt.tmp" "$state/last.txt"
+echo "vps-update: $result"
+[ ${#fail[@]} = 0 ]

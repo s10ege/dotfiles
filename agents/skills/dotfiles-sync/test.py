@@ -214,7 +214,7 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
             (repo / directory).mkdir(parents=True)
         (repo / 'agents/bin').mkdir(parents=True)
         for f in ('link.sh', 'bootstrap.sh', 'packages.txt', 'packages-no-omarchy.txt',
-                  'agents/bin/install-herdr-hooks'):
+                  'agents/bin/install-herdr-hooks', 'agents/bin/install-vps-update-timer'):
             shutil.copy2(ROOT / f, repo / f)
         (repo / 'codex/config.toml').write_text('[shared]\nenabled = true\n')
         theme = home / '.local/state/omarchy/current/theme/neovim.lua'
@@ -222,7 +222,7 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
         theme.write_text('-- theme\n')  # Stale state must not matter without Omarchy.
         stubs = home / 'stubs'
         stubs.mkdir()
-        for tool in ('sudo', 'pacman', 'mise', 'git'):
+        for tool in ('sudo', 'pacman', 'mise', 'git', 'tee', 'systemctl'):
             (stubs / tool).write_text(
                 '#!/bin/bash\n'
                 'name=${0##*/}; [ "$name" = sudo ] && exec "$@"\n'
@@ -253,6 +253,7 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     run(['bash', str(repo / 'bootstrap.sh')], repo, plain_env)
     installed = (repo.parent / 'installs').read_text()
     assert 'tailscale' in installed and 'claude-code' in installed and 'yazi' in installed, installed
+    assert 'systemctl enable --now vps-update.timer' in installed, 'plain host gets the daily update timer'
     assert not (repo / 'omarchy').exists(), 'no Omarchy hook directory without Omarchy'
     assert not (repo / 'nvim/lua/plugins/theme.lua').exists(), 'no Omarchy theme link without Omarchy'
     assert (repo.parent / '.claude/skills').is_dir(), 'link.sh still ran'
@@ -265,7 +266,9 @@ if [ "$name" = gitleaks ] && [ "${FAIL_SCAN:-}" = 1 ]; then exit 1; fi
     run(['bash', str(repo / 'bootstrap.sh')], repo, omarchy_env)
     installed = (repo.parent / 'installs').read_text()
     assert 'yazi' in installed and 'tailscale' not in installed and 'claude-code' not in installed, installed
+    assert 'systemctl' not in installed, 'Omarchy host has its own updater'
     assert (repo / 'omarchy/hooks/post-update.d/update-agent-skills.hook').is_symlink()
+    assert (repo / 'omarchy/hooks/post-update.d/update-peer.hook').is_symlink()
     assert (repo / 'nvim/lua/plugins/theme.lua').is_symlink()
     assert not (repo.parent / '.claude/hooks').exists() and not (repo.parent / '.codex/herdr-agent-state.sh').exists(), \
         'Omarchy host leaves herdr hooks to just integrations'

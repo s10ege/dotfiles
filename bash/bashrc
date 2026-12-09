@@ -47,5 +47,8 @@ unset f
 [[ -r $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"
 [[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
 
+# One line when the peer VM's daily update failed, needs a reboot or left herdr stale (silent without agents/local/peer)
+[[ -x $HOME/.config/agents/bin/update-peer ]] && "$HOME/.config/agents/bin/update-peer" --status
+
 # Machine-local additions (untracked), e.g. project shortcuts
 [[ -r $HOME/.bashrc.local ]] && . "$HOME/.bashrc.local"

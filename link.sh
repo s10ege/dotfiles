@@ -33,6 +33,8 @@ if [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ]; then
   # Omarchy runs this after each update: fast-forward the skill clones and notify on route stage changes.
   mkdir -p ~/.config/omarchy/hooks/post-update.d
   ln -sfn "$c/agents/bin/update-agent-skills" ~/.config/omarchy/hooks/post-update.d/update-agent-skills.hook
+  # The same hook upgrades the peer VM, herdr included, so the VM's herdr stays on the laptop's version.
+  ln -sfn "$c/agents/bin/update-peer" ~/.config/omarchy/hooks/post-update.d/update-peer.hook
 fi
 
 # Codex rewrites config.toml with machine state (project trust, hook hashes, notices).

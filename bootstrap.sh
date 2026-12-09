@@ -18,6 +18,8 @@ if [ "${1:-}" != "--link-only" ]; then
   sudo pacman -S --needed --noconfirm "${pkgs[@]}"
   # Without Omarchy there is no `just integrations` step, so install the herdr hooks the agents' SessionStart runs.
   $omarchy || "$c/agents/bin/install-herdr-hooks"
+  # Likewise the daily upgrade timer: Omarchy has its own updater.
+  $omarchy || "$c/agents/bin/install-vps-update-timer"
 
   # No Omarchy: mise is not preinstalled.
   if ! command -v mise >/dev/null; then
