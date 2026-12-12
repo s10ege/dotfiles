@@ -1,0 +1,99 @@
+#!/bin/bash
+
+# Copy of omarchy-screensaver that forces Argentina colors onto every ttfx effect.
+# Gold at the top (the trophy), then the sky-blue / white / sky-blue flag stripes.
+
+FINAL="D99A0B F6B40E F6B40E FFD54F 74ACDF FFFFFF 74ACDF FFFFFF"  # ttfx vertical: FIRST stop is at the BOTTOM (gold trophy), last at the top
+FX="74ACDF FFFFFF F6B40E"
+SKY=74ACDF
+WHITE=FFFFFF
+GOLD=F6B40E
+
+declare -A EFFECTS=(
+  [beams]="--beam-gradient-stops $FX"
+  [binarypath]="--binary-colors $FX"
+  [blackhole]="--blackhole-color $GOLD --star-colors $FX"
+  [bouncyballs]="--ball-colors $FX"
+  [bubbles]="--bubble-colors $FX --pop-color $GOLD"
+  [burn]="--burn-colors $GOLD $WHITE $SKY --starting-color 1A2A3A"
+  [crumble]=""
+  [decrypt]="--ciphertext-colors $FX"
+  [errorcorrect]="--error-color $GOLD --correct-color $SKY"
+  [expand]=""
+  [fireworks]="--firework-colors $FX"
+  [highlight]=""
+  [laseretch]="--laser-gradient-stops $WHITE $SKY --spark-gradient-stops $GOLD $WHITE --cool-gradient-stops $SKY $GOLD"
+  [middleout]="--starting-color $SKY"
+  [orbittingvolley]=""
+  [overflow]="--overflow-gradient-stops $FX"
+  [pour]="--starting-color $WHITE"
+  [print]=""
+  [rain]="--rain-colors $FX"
+  [randomsequence]=""
+  [rings]="--ring-colors $FX"
+  [scattered]=""
+  [slice]=""
+  [slide]=""
+  [smoke]="--smoke-gradient-stops $SKY $WHITE --starting-color 1A2A3A"
+  [spotlights]=""
+  [spray]=""
+  [swarm]="--base-color $SKY --flash-color $GOLD"
+  [sweep]=""
+  [unstable]="--unstable-color $GOLD"
+  [vhstape]="--glitch-line-colors $FX --glitch-wave-colors $FX"
+  [waves]="--wave-gradient-stops $FX"
+  [wipe]=""
+)
+NAMES=("${!EFFECTS[@]}")
+
+screensaver_in_focus() {
+  hyprctl activewindow -j | jq -e '.class == "org.omarchy.screensaver"' >/dev/null 2>&1
+}
+
+exit_screensaver() {
+  hyprctl eval 'hl.config({ cursor = { invisible = false } })' &>/dev/null || hyprctl keyword cursor:invisible false &>/dev/null || true
+  pkill -x ttfx 2>/dev/null
+  pkill -f '^([^ ]*/)?(foot|alacritty|ghostty|kitty) --(app-id|class)=org\.omarchy\.screensaver( |$)' 2>/dev/null
+  exit 0
+}
+
+# Exit the screensaver on signals and input from keyboard and mouse
+trap exit_screensaver SIGINT SIGTERM SIGHUP SIGQUIT
+
+printf '\033]11;rgb:00/00/00\007'  # Set background color to black
+
+hyprctl eval 'hl.config({ cursor = { invisible = true } })' &>/dev/null || hyprctl keyword cursor:invisible true &>/dev/null
+
+tty=$(tty 2>/dev/null)
+
+# ttfx measures the terminal once at startup; wait for the fullscreen resize.
+wait_for_terminal_resize() {
+  local deadline=$((SECONDS + 2))
+  while ((SECONDS < deadline)) && [[ $(stty size 2>/dev/null) == "24 80" ]]; do
+    sleep 0.02
+  done
+}
+
+wait_for_terminal_resize
+
+while true; do
+  effect=${NAMES[RANDOM % ${#NAMES[@]}]}
+  # shellcheck disable=SC2086
+  ttfx -i ~/.config/omarchy/branding/screensaver.txt \
+    --frame-rate 120 --canvas-width 0 --canvas-height 0 --reuse-canvas --anchor-canvas c --anchor-text c \
+    --no-eol --no-restore-cursor \
+    "$effect" --final-gradient-direction vertical --final-gradient-steps 20 --final-gradient-stops $FINAL ${EFFECTS[$effect]} &
+
+  while pgrep -t "${tty#/dev/}" -x ttfx >/dev/null; do
+    if read -n1 -t 1 || ! screensaver_in_focus; then
+      exit_screensaver
+    fi
+  done
+
+  # Hold the finished picture on screen (any key exits) before the next effect
+  for _ in $(seq 20); do
+    if read -n1 -t 1 || ! screensaver_in_focus; then
+      exit_screensaver
+    fi
+  done
+done

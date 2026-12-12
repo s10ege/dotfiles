@@ -21,6 +21,7 @@ Inspired by [kunchenguid/dotfiles](https://github.com/kunchenguid/dotfiles).
 | `mise/config.toml` | Every shared CLI tool and its version (node, python, uv, nvim, starship, atuin, lazygit, just, rg, fd, yazi, no-mistakes, zoxide, fzf, gitleaks, ffmpeg, ccusage, anthropic-cli, tasks-axi, treehouse). The agents, `gh` and `herdr` come from pacman (the packages lists). |
 | `nvim/`, `starship.toml`, `git/`, `lazygit/`, `atuin/`, `herdr/` | Tool configs, read in place from `~/.config` |
 | `hypr/` | Hyprland (read in place) |
+| `omarchy/plugins/s10ege.idle/`, `omarchy/branding/screensaver.txt`, `foot/screensaver-messi.ini`, `bin/` | Messi screensaver on Omarchy: the idle plugin (a clone of Omarchy's) starts it after idle and stops it on lock or input; `bin/` holds its scripts, linked into `~/.local/bin` by `link.sh` |
 | `packages.txt` | Extra pacman packages for every host (on Omarchy they come on top of Omarchy's own) |
 | `packages-no-omarchy.txt` | Agent toolchain for a host without Omarchy; `bootstrap.sh` adds it only there |
 | `justfile` | Optional task recipes; `just` comes from mise |

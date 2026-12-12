@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# Stop the Messi screensaver: end ttfx, close its terminal window(s), restore the cursor.
+# Called by the s10ege.idle plugin on lock and when the user returns.
+
+pkill -x ttfx 2>/dev/null
+timeout 1s pidwait -x ttfx 2>/dev/null
+pkill -f '^([^ ]*/)?(foot|alacritty|ghostty|kitty) --(app-id|class)=org\.omarchy\.screensaver( |$)' 2>/dev/null
+hyprctl eval 'hl.config({ cursor = { invisible = false } })' &>/dev/null || hyprctl keyword cursor:invisible false &>/dev/null
+exit 0

@@ -27,6 +27,10 @@ ln -sfn "$c/agents/bin/firstmate-upkeep" ~/.local/bin/firstmate-upkeep
 if [ -d "${OMARCHY_PATH:-/usr/share/omarchy}" ]; then
   # scraper-chromium needs Chromium and the Hyprland window rule.
   ln -sfn "$c/agents/bin/scraper-chromium" ~/.local/bin/scraper-chromium
+  # Messi screensaver, launched and stopped by the s10ege.idle shell plugin.
+  for s in messi-launch-screensaver messi-screensaver messi-stop-screensaver; do
+    ln -sfn "$c/bin/$s" ~/.local/bin/$s
+  done
   # Omarchy theme for nvim.
   t="$HOME/.local/state/omarchy/current/theme/neovim.lua"
   [ -e "$t" ] && ln -sfn "$t" "$c/nvim/lua/plugins/theme.lua"

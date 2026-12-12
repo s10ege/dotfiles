@@ -34,6 +34,18 @@
 !/mise/
 !/nvim/
 !/starship.toml
+!/bin/
+!/foot/
+/foot/*
+!/foot/screensaver-messi.ini
+!/omarchy/
+/omarchy/*
+!/omarchy/branding/
+/omarchy/branding/*
+!/omarchy/branding/screensaver.txt
+!/omarchy/plugins/
+/omarchy/plugins/*
+!/omarchy/plugins/s10ege.idle/
 
 # never commit backups or local state inside allowed dirs
 *.bak
