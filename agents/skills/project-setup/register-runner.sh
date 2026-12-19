@@ -23,6 +23,10 @@ fi
 
 TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)
 sudo -u "$RUNNER_USER" bash -c "cd '$DIR' && ./config.sh --unattended --replace --url 'https://github.com/$REPO' --token '$TOKEN' --name 'home-vps-$NAME' --labels home-vps --work _work"
+# A user systemd session, so jobs can run `systemctl --user` without root.
+sudo loginctl enable-linger "$RUNNER_USER"
+sudo grep -q '^XDG_RUNTIME_DIR=' "$DIR/.env" 2>/dev/null ||
+  echo "XDG_RUNTIME_DIR=/run/user/$(id -u "$RUNNER_USER")" | sudo -u "$RUNNER_USER" tee -a "$DIR/.env" >/dev/null
 sudo test -e "$DIR/.service" || sudo bash -c "cd '$DIR' && ./svc.sh install $RUNNER_USER"
 sudo bash -c "cd '$DIR' && ./svc.sh start"
 gh api "repos/$REPO/actions/runners" --jq '.runners[] | "\(.name) \(.status)"'
