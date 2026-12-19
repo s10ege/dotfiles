@@ -1,7 +1,7 @@
 #!/bin/bash
 # Register one repo's GitHub Actions self-hosted runner on home-vps (run it there).
 # usage: register-runner.sh <owner/repo> <short-name>
-# Needs sudo and gh with admin on the repo. Safe to rerun: it re-registers the same runner.
+# Needs sudo and gh with admin on the repo. Safe to rerun: it keeps an existing registration.
 set -euo pipefail
 REPO=$1 NAME=$2
 RUNNER_USER=ci-runner
@@ -21,12 +21,14 @@ if [ "$(gh api "repos/$REPO" --jq .private)" = false ]; then
   gh api -X PUT "repos/$REPO/actions/permissions/fork-pr-contributor-approval" -f approval_policy=all_external_contributors
 fi
 
-TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)
-sudo -u "$RUNNER_USER" bash -c "cd '$DIR' && ./config.sh --unattended --replace --url 'https://github.com/$REPO' --token '$TOKEN' --name 'home-vps-$NAME' --labels home-vps --work _work"
+if ! sudo test -e "$DIR/.runner"; then
+  TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)
+  sudo -u "$RUNNER_USER" bash -c "cd '$DIR' && ./config.sh --unattended --replace --url 'https://github.com/$REPO' --token '$TOKEN' --name 'home-vps-$NAME' --labels home-vps --work _work"
+fi
 # A user systemd session, so jobs can run `systemctl --user` without root.
 sudo loginctl enable-linger "$RUNNER_USER"
 sudo grep -q '^XDG_RUNTIME_DIR=' "$DIR/.env" 2>/dev/null ||
   echo "XDG_RUNTIME_DIR=/run/user/$(id -u "$RUNNER_USER")" | sudo -u "$RUNNER_USER" tee -a "$DIR/.env" >/dev/null
 sudo test -e "$DIR/.service" || sudo bash -c "cd '$DIR' && ./svc.sh install $RUNNER_USER"
-sudo bash -c "cd '$DIR' && ./svc.sh start"
+sudo systemctl restart "$(sudo cat "$DIR/.service")"
 gh api "repos/$REPO/actions/runners" --jq '.runners[] | "\(.name) \(.status)"'
