@@ -22,7 +22,11 @@ Write what `route` reads, in the current repo only. The route file is how firstm
 4. **Write `docs/agents/route.md`** from the template below, replacing only changed lines. Never duplicate a field.
 5. **Git-ignore state.** Create `.agents/state.md` when missing, with the heading `# State`. When `git check-ignore -q .agents/state.md` fails, add `.agents/` to `.git/info/exclude`.
 6. **STATUS.md**: create only when missing, from the template below. Existing files stay untouched; route owns them.
-7. **Report** in one line: what changed, or "nothing changed". Done when a second run would change nothing.
+7. **CI on home-vps.** CI never runs on GitHub-hosted machines. Each repo keeps its own pipeline in `.github/workflows/`, and every job uses `runs-on: [self-hosted, home-vps]`.
+   - **Runner:** each repo has its own runner. When `gh api repos/<owner>/<repo>/actions/runners` shows no online `home-vps-<name>` runner, run `bash ~/.agents/skills/project-setup/register-runner.sh <owner>/<repo> <name>` on home-vps. The script needs sudo there.
+   - **Workflows:** change any job that names another runner. home-vps runs Arch Linux, so it has no `apt-get`. A job that needs Ubuntu packages runs in a job `container:`, and inside a job container its `services:` are reached by service name.
+   - Done when the runner is online and the repo's next CI run passes on it.
+8. **Report** in one line: what changed, or "nothing changed". Done when a second run would change nothing.
 
 ## Route file template
 

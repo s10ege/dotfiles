@@ -64,7 +64,7 @@ herdr's state hook (from `just integrations`, or from bootstrap on a host withou
 
 **firstmate.** The code is the upstream clone in `~/Projects/firstmate`; never edit it. Its settings are `firstmate/` here. Its working home, `~/.local/state/firstmate`, is scratch that the `firstmate` launcher rebuilds at every start (see `agents/bin/firstmate`). Start it with `firstmate`. Your project priority order goes in the untracked `~/.config/agents/local/priorities.md`; the launcher copies it in and firstmate orders "what needs me today" by it.
 
-**Add a project.** Clone it into `~/Projects/<name>`, run `/project-setup` in it, and restart `firstmate`. `/project-setup` writes `docs/agents/route.md` (building or live, delivery, check command), the git-ignored state file `.agents/state.md` and `STATUS.md`; rerun it to change a value. For the no-mistakes gate, run `no-mistakes init` in the repo.
+**Add a project.** Clone it into `~/Projects/<name>`, run `/project-setup` in it, and restart `firstmate`. `/project-setup` writes `docs/agents/route.md` (building or live, delivery, check command), the git-ignored state file `.agents/state.md` and `STATUS.md`, and moves CI to the project's own runner on home-vps; rerun it to change a value. For the no-mistakes gate, run `no-mistakes init` in the repo.
 
 ## How things fit
 
